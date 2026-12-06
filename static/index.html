@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YouTube Playlist Downloader (MP3 / MP4)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --ok: #22c55e;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 16px 64px;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+
+    .card {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    .url-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    input[type="url"],
+    input[type="number"],
+    select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    .url-row input {
+      flex: 1;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #283548;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      width: 100%;
+      padding: 14px;
+      font-size: 1rem;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-success {
+      background: var(--ok);
+      color: #052e16;
+      display: inline-block;
+      text-decoration: none;
+      text-align: center;
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      font-weight: 700;
+      margin-top: 12px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .field select,
+    .field input {
+      width: 100%;
+    }
+
+    .format-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .format-toggle button {
+      padding: 9px 0;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 7px;
+      font-size: 0.9rem;
+    }
+
+    .format-toggle button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .status-box {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: none;
+    }
+
+    .status-box.visible { display: block; }
+
+    .status-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ef4444, #f97316);
+      transition: width 0.25s ease;
+    }
+
+    .error-msg {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fecaca;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .error-msg.visible { display: block; }
+
+    .preview-card {
+      margin-top: 20px;
+      display: none;
+    }
+
+    .preview-card.visible { display: block; }
+
+    .preview-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+      gap: 12px;
+    }
+
+    .preview-meta h2 {
+      font-size: 1.1rem;
+    }
+
+    .badge {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .track-list {
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #0f172a;
+    }
+
+    .track-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
+      font-size: 0.9rem;
+    }
+
+    .track-item:last-child { border-bottom: none; }
+
+    .track-num {
+      color: var(--muted);
+      min-width: 26px;
+    }
+
+    .track-title {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .track-dur {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 640px) {
+      .url-row { flex-direction: column; }
+      .controls { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>YouTube Playlist Downloader</h1>
+      <p>Convert YouTube videos or full playlists to MP3 audio or MP4 video.</p>
+    </header>
+
+    <main class="card">
+      <div class="url-row">
+        <input id="urlInput" type="url" placeholder="Paste YouTube playlist or video URL..." autocomplete="off" />
+        <button id="inspectBtn" class="btn-secondary" type="button">Preview</button>
+      </div>
+
+      <div class="controls">
+        <div class="field">
+          <label>Format</label>
+          <div class="format-toggle">
+            <button id="fmtMp3" class="active" type="button">MP3</button>
+            <button id="fmtMp4" type="button">MP4</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="qualitySelect">Quality</label>
+          <select id="qualitySelect"></select>
+        </div>
+
+        <div class="field">
+          <label for="startInput">Start #</label>
+          <input id="startInput" type="number" min="1" placeholder="1" />
+        </div>
+
+        <div class="field">
+          <label for="endInput">End #</label>
+          <input id="endInput" type="number" min="1" placeholder="All" />
+        </div>
+      </div>
+
+      <button id="downloadBtn" class="btn-primary" type="button">Download MP3</button>
+
+      <div id="errorMsg" class="error-msg"></div>
+
+      <div id="statusBox" class="status-box">
+        <div class="status-header">
+          <span id="statusText">Starting...</span>
+          <span id="statusPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+        <a id="resultLink" class="btn-success" style="display:none;" download>Save File</a>
+      </div>
+
+      <section id="previewCard" class="preview-card">
+        <div class="preview-meta">
+          <h2 id="previewTitle"></h2>
+          <span id="previewCount" class="badge"></span>
+        </div>
+        <div id="trackList" class="track-list"></div>
+      </section>
+    </main>
+
+    <footer>
+      Only download content you have the right to save. Powered by yt-dlp &amp; FFmpeg.
+    </footer>
+  </div>
+
+  <script>
+    const AUDIO_OPTIONS = [
+      { value: "128", label: "128 kbps" },
+      { value: "192", label: "192 kbps (Recommended)" },
+      { value: "256", label: "256 kbps" },
+      { value: "320", label: "320 kbps (Best)" },
+    ];
+    const VIDEO_OPTIONS = [
+      { value: "360", label: "360p" },
+      { value: "480", label: "480p" },
+      { value: "720", label: "720p HD" },
+      { value: "1080", label: "1080p Full HD" },
+      { value: "best", label: "Best Available" },
+    ];
+
+    let selectedFormat = "mp3";
+    let pollTimer = null;
+
+    const urlInput = document.getElementById("urlInput");
+    const inspectBtn = document.getElementById("inspectBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const fmtMp3 = document.getElementById("fmtMp3");
+    const fmtMp4 = document.getElementById("fmtMp4");
+    const qualitySelect = document.getElementById("qualitySelect");
+    const startInput = document.getElementById("startInput");
+    const endInput = document.getElementById("endInput");
+    const errorMsg = document.getElementById("errorMsg");
+    const statusBox = document.getElementById("statusBox");
+    const statusText = document.getElementById("statusText");
+    const statusPct = document.getElementById("statusPct");
+    const progressFill = document.getElementById("progressFill");
+    const resultLink = document.getElementById("resultLink");
+    const previewCard = document.getElementById("previewCard");
+    const previewTitle = document.getElementById("previewTitle");
+    const previewCount = document.getElementById("previewCount");
+    const trackList = document.getElementById("trackList");
+
+    function populateQuality() {
+      const opts = selectedFormat === "mp3" ? AUDIO_OPTIONS : VIDEO_OPTIONS;
+      const defaultVal = selectedFormat === "mp3" ? "192" : "1080";
+      qualitySelect.innerHTML = opts
+        .map((o) => `<option value="${o.value}" ${o.value === defaultVal ? "selected" : ""}>${o.label}</option>`)
+        .join("");
+      downloadBtn.textContent = `Download ${selectedFormat.toUpperCase()}`;
+    }
+
+    function setError(msg) {
+      if (!msg) {
+        errorMsg.classList.remove("visible");
+        errorMsg.textContent = "";
+      } else {
+        errorMsg.textContent = msg;
+        errorMsg.classList.add("visible");
+      }
+    }
+
+    function formatDuration(sec) {
+      if (!sec && sec !== 0) return "--:--";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${String(s).padStart(2, "0")}`;
+    }
+
+    fmtMp3.addEventListener("click", () => {
+      selectedFormat = "mp3";
+      fmtMp3.classList.add("active");
+      fmtMp4.classList.remove("active");
+      populateQuality();
+    });
+
+    fmtMp4.addEventListener("click", () => {
+      selectedFormat = "mp4";
+      fmtMp4.classList.add("active");
+      fmtMp3.classList.remove("active");
+      populateQuality();
+    });
+
+    inspectBtn.addEventListener("click", async () => {
+      const url = urlInput.value.trim();
+      if (!url) return setError("Please paste a YouTube URL first.");
+      setError("");
+      inspectBtn.disabled = true;
+      inspectBtn.textContent = "Loading...";
+
+      try {
+        const res = await fetch("/api/inspect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to inspect URL.");
+
+        previewTitle.textContent = data.title;
+        previewCount.textContent = `${data.total_count} item${data.total_count === 1 ? "" : "s"}`;
+        trackList.innerHTML = data.items
+          .map(
+            (item) => `
+            <div class="track-item">
+              <span class="track-num">${item.index}.</span>
+              <span class="track-title" title="${item.title.replace(/"/g, "&quot;")}">${item.title}</span>
+              <span class="track-dur">${formatDuration(item.duration)}</span>
+            </div>`
+          )
+          .join("");
+        previewCard.classList.add("visible");
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        inspectBtn.disabled = false;
+        inspectBtn.textContent = "Preview";
+      }
+    });
+
+    async function pollJob(jobId) {
+      try {
+        const res = await fetch(`/api/jobs/${jobId}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Status check failed.");
+
+        statusText.textContent = data.message || data.status;
+        statusPct.textContent = `${Math.round(data.progress)}%`;
+        progressFill.style.width = `${data.progress}%`;
+
+        if (data.status === "completed") {
+          clearInterval(pollTimer);
+          downloadBtn.disabled = false;
+          resultLink.href = data.download_url;
+          resultLink.textContent = `Save ${data.download_name || "Download"}`;
+          resultLink.style.display = "block";
+        } else if (data.status === "failed") {
+          clearInterval(pollTimer);
+          downloadBtn.disabled = false;
+          setError(data.error || "Download failed.");
+        }
+      } catch (err) {
+        clearInterval(pollTimer);
+        downloadBtn.disabled = false;
+        setError(err.message);
+      }
+    }
+
+    downloadBtn.addEventListener("click", async () => {
+      const url = urlInput.value.trim();
+      if (!url) return setError("Please paste a YouTube URL first.");
+
+      setError("");
+      if (pollTimer) clearInterval(pollTimer);
+      downloadBtn.disabled = true;
+      resultLink.style.display = "none";
+      statusBox.classList.add("visible");
+      statusText.textContent = "Queued...";
+      statusPct.textContent = "0%";
+      progressFill.style.width = "0%";
+
+      const payload = {
+        url,
+        format: selectedFormat,
+        quality: qualitySelect.value,
+        start: startInput.value ? Number(startInput.value) : null,
+        end: endInput.value ? Number(endInput.value) : null,
+      };
+
+      try {
+        const res = await fetch("/api/download", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not start download.");
+
+        pollTimer = setInterval(() => pollJob(data.job_id), 1200);
+        pollJob(data.job_id);
+      } catch (err) {
+        downloadBtn.disabled = false;
+        setError(err.message);
+      }
+    });
+
+    populateQuality();
+  </script>
+</body>
+</html>
