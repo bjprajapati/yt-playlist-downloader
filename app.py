@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import json
 import os
+import platform
 import re
 import shutil
-import tempfile
+import subprocess
 import threading
 import time
 import uuid
 import zipfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -20,23 +23,77 @@ import yt_dlp
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
-JOBS_ROOT = Path(tempfile.gettempdir()) / "yt_playlist_downloader_jobs"
-JOBS_ROOT.mkdir(parents=True, exist_ok=True)
+DATA_DIR = BASE_DIR / ".local_data"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+HISTORY_FILE = DATA_DIR / "history.json"
+SETTINGS_FILE = DATA_DIR / "settings.json"
 
-MAX_PLAYLIST_ITEMS = int(os.getenv("MAX_PLAYLIST_ITEMS", "50"))
-JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_MINUTES", "30")) * 60
+DEFAULT_OUTPUT_DIR = Path.home() / "Downloads" / "YouTubeDownloader"
 
-VALID_AUDIO_BITRATES = {"128", "192", "256", "320"}
-VALID_VIDEO_HEIGHTS = {"360", "480", "720", "1080", "best"}
+AUDIO_FORMATS = {"mp3", "m4a", "flac", "wav", "opus"}
+VIDEO_FORMATS = {"mp4", "mkv", "webm"}
+VALID_AUDIO_BITRATES = {"128", "192", "256", "320", "best"}
+VALID_VIDEO_HEIGHTS = {"360", "480", "720", "1080", "1440", "2160", "best"}
+FILENAME_TEMPLATES = {
+    "index_title": "%(playlist_index&{:02d} - |)s%(title)s.%(ext)s",
+    "title_only": "%(title)s.%(ext)s",
+    "channel_title": "%(uploader|Channel)s - %(title)s.%(ext)s",
+}
 YOUTUBE_URL_RE = re.compile(
     r"^https?://(www\.|m\.|music\.)?(youtube\.com|youtu\.be)/.+", re.IGNORECASE
 )
 
-app = FastAPI(title="YouTube Playlist Downloader", version="1.0.0")
+app = FastAPI(title="YouTube Playlist Downloader Studio", version="2.0.0")
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 jobs_lock = threading.Lock()
 jobs: dict[str, dict[str, Any]] = {}
+cancel_events: dict[str, threading.Event] = {}
+
+
+class DownloadCancelled(Exception):
+    """Raised inside yt-dlp progress hook when user cancels a job."""
+
+
+def load_json(path: Path, default: Any) -> Any:
+    if not path.exists():
+        return default
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return default
+
+
+def save_json(path: Path, data: Any) -> None:
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def get_default_settings() -> dict[str, Any]:
+    saved = load_json(SETTINGS_FILE, {})
+    defaults = {
+        "output_dir": str(DEFAULT_OUTPUT_DIR),
+        "organize_subfolders": True,
+        "use_archive": True,
+        "embed_thumbnail": True,
+        "embed_metadata": True,
+        "download_subtitles": False,
+        "subtitle_lang": "en",
+        "filename_template": "index_title",
+        "create_zip": False,
+    }
+    defaults.update({k: v for k, v in saved.items() if k in defaults})
+    return defaults
+
+
+def append_history(entry: dict[str, Any]) -> None:
+    history = load_json(HISTORY_FILE, [])
+    history.insert(0, entry)
+    save_json(HISTORY_FILE, history[:100])
+
+
+def sanitize_filename(name: str, fallback: str = "download") -> str:
+    cleaned = re.sub(r'[\\/*?:"<>|]+', "_", name).strip(" .")
+    return cleaned[:100] or fallback
 
 
 class InspectRequest(BaseModel):
@@ -47,56 +104,51 @@ class InspectRequest(BaseModel):
     def validate_url(cls, value: str) -> str:
         url = value.strip()
         if not YOUTUBE_URL_RE.match(url):
-            raise ValueError("Please provide a valid YouTube video or playlist URL.")
+            raise ValueError("Please enter a valid YouTube video or playlist URL.")
         return url
 
 
 class DownloadRequest(BaseModel):
     url: str
+    mode: str = "audio"  # audio | video
     format: str = "mp3"
     quality: str = "192"
+    selected_indices: list[int] | None = None
     start: int | None = None
     end: int | None = None
+    output_dir: str | None = None
+    organize_subfolders: bool = True
+    use_archive: bool = True
+    embed_thumbnail: bool = True
+    embed_metadata: bool = True
+    download_subtitles: bool = False
+    subtitle_lang: str = "en"
+    filename_template: str = "index_title"
+    create_zip: bool = False
 
     @field_validator("url")
     @classmethod
     def validate_url(cls, value: str) -> str:
         url = value.strip()
         if not YOUTUBE_URL_RE.match(url):
-            raise ValueError("Please provide a valid YouTube video or playlist URL.")
+            raise ValueError("Please enter a valid YouTube video or playlist URL.")
         return url
 
-    @field_validator("format")
-    @classmethod
-    def validate_format(cls, value: str) -> str:
-        fmt = value.strip().lower()
-        if fmt not in {"mp3", "mp4"}:
-            raise ValueError("Format must be 'mp3' or 'mp4'.")
-        return fmt
+
+class SettingsUpdate(BaseModel):
+    output_dir: str | None = None
+    organize_subfolders: bool | None = None
+    use_archive: bool | None = None
+    embed_thumbnail: bool | None = None
+    embed_metadata: bool | None = None
+    download_subtitles: bool | None = None
+    subtitle_lang: str | None = None
+    filename_template: str | None = None
+    create_zip: bool | None = None
 
 
-def sanitize_filename(name: str, fallback: str = "download") -> str:
-    cleaned = re.sub(r'[\\/*?:"<>|]+', "_", name).strip(" .")
-    return (cleaned[:100] or fallback)
-
-
-def cleanup_expired_jobs() -> None:
-    """Remove job records and temporary files older than JOB_TTL_SECONDS."""
-    now = time.time()
-    expired: list[tuple[str, Path | None]] = []
-
-    with jobs_lock:
-        for job_id, job in list(jobs.items()):
-            if now - job["updated_at"] > JOB_TTL_SECONDS and job["status"] in {
-                "completed",
-                "failed",
-            }:
-                expired.append((job_id, job.get("work_dir")))
-                del jobs[job_id]
-
-    for _, work_dir in expired:
-        if work_dir and work_dir.exists():
-            shutil.rmtree(work_dir, ignore_errors=True)
+class OpenFolderRequest(BaseModel):
+    path: str
 
 
 def update_job(job_id: str, **fields: Any) -> None:
@@ -106,135 +158,231 @@ def update_job(job_id: str, **fields: Any) -> None:
             jobs[job_id]["updated_at"] = time.time()
 
 
-def run_download_job(job_id: str, req: DownloadRequest) -> None:
-    work_dir = JOBS_ROOT / job_id
-    media_dir = work_dir / "media"
-    media_dir.mkdir(parents=True, exist_ok=True)
-    update_job(job_id, work_dir=work_dir, status="downloading", message="Starting download...")
+def build_playlist_items_spec(
+    selected_indices: list[int] | None,
+    start: int | None,
+    end: int | None,
+) -> str | None:
+    if selected_indices:
+        clean = sorted({int(i) for i in selected_indices if int(i) >= 1})
+        if clean:
+            return ",".join(str(i) for i in clean)
+    if start is not None or end is not None:
+        s = start or 1
+        e = end or ""
+        return f"{s}-{e}"
+    return None
 
+
+def run_download_job(job_id: str, req: DownloadRequest) -> None:
+    cancel_evt = cancel_events[job_id]
     if shutil.which("ffmpeg") is None:
-        update_job(job_id, status="failed", error="FFmpeg is not installed on the server.")
+        update_job(
+            job_id,
+            status="failed",
+            error="FFmpeg was not found on your PATH. Install FFmpeg and restart the app.",
+        )
         return
 
-    item_state = {"completed": 0, "total": 1}
+    base_out = Path(req.output_dir).expanduser() if req.output_dir else DEFAULT_OUTPUT_DIR
+    try:
+        base_out.mkdir(parents=True, exist_ok=True)
+    except Exception as exc:
+        update_job(job_id, status="failed", error=f"Cannot create output folder: {exc}")
+        return
+
+    tpl_file = FILENAME_TEMPLATES.get(req.filename_template, FILENAME_TEMPLATES["index_title"])
+    if req.organize_subfolders:
+        outtmpl = str(base_out / "%(playlist_title|Single Videos)s" / tpl_file)
+    else:
+        outtmpl = str(base_out / tpl_file)
+
+    item_state = {"completed": 0, "total": len(req.selected_indices) if req.selected_indices else 1}
+    downloaded_files: list[Path] = []
 
     def progress_hook(d: dict[str, Any]) -> None:
+        if cancel_evt.is_set():
+            raise DownloadCancelled("Cancelled by user.")
+
         status = d.get("status")
         info = d.get("info_dict") or {}
         title = info.get("title") or Path(d.get("filename", "")).stem or "Media"
-        total_entries = info.get("n_entries") or item_state["total"]
-        item_state["total"] = max(1, int(total_entries))
+        n_entries = info.get("n_entries")
+        if n_entries and not req.selected_indices:
+            item_state["total"] = max(1, int(n_entries))
 
         if status == "downloading":
             total_bytes = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
             downloaded = d.get("downloaded_bytes") or 0
             item_pct = (downloaded / total_bytes) if total_bytes else 0.0
-            overall = ((item_state["completed"] + item_pct) / item_state["total"]) * 90.0
+            overall = ((item_state["completed"] + item_pct) / max(1, item_state["total"])) * 95.0
+            speed = (d.get("_speed_str") or "").strip()
+            eta = (d.get("_eta_str") or "").strip()
             update_job(
                 job_id,
-                progress=min(90, round(overall, 1)),
+                status="downloading",
+                progress=min(95.0, round(overall, 1)),
                 current_title=title,
+                speed=speed,
+                eta=eta,
                 completed_items=item_state["completed"],
                 total_items=item_state["total"],
-                message=f"Downloading: {title}",
+                message=f"Downloading ({item_state['completed'] + 1}/{item_state['total']}): {title}",
             )
         elif status == "finished":
             item_state["completed"] += 1
-            overall = (item_state["completed"] / item_state["total"]) * 92.0
+            overall = (item_state["completed"] / max(1, item_state["total"])) * 96.0
             update_job(
                 job_id,
-                progress=min(92, round(overall, 1)),
+                status="processing",
+                progress=min(96.0, round(overall, 1)),
                 current_title=title,
+                speed="",
+                eta="",
                 completed_items=item_state["completed"],
                 total_items=item_state["total"],
-                message=f"Converting: {title}",
+                message=f"Processing with FFmpeg: {title}",
             )
+
+    def postprocessor_hook(d: dict[str, Any]) -> None:
+        if cancel_evt.is_set():
+            raise DownloadCancelled("Cancelled by user.")
+        if d.get("status") == "finished":
+            fp = (d.get("info_dict") or {}).get("filepath")
+            if fp:
+                p = Path(fp)
+                if p.exists() and p not in downloaded_files:
+                    downloaded_files.append(p)
 
     opts: dict[str, Any] = {
-        "outtmpl": str(media_dir / "%(playlist_index&{:02d} - |)s%(title)s.%(ext)s"),
+        "outtmpl": outtmpl,
         "ignoreerrors": True,
         "nooverwrites": True,
+        "continuedl": True,
         "windowsfilenames": True,
+        "retries": 5,
+        "fragment_retries": 5,
         "quiet": True,
         "no_warnings": True,
-        "retries": 3,
-        "fragment_retries": 3,
         "progress_hooks": [progress_hook],
+        "postprocessor_hooks": [postprocessor_hook],
     }
 
-    start = req.start or 1
-    end = req.end or (start + MAX_PLAYLIST_ITEMS - 1)
-    if end - start + 1 > MAX_PLAYLIST_ITEMS:
-        end = start + MAX_PLAYLIST_ITEMS - 1
-    opts["playliststart"] = start
-    opts["playlistend"] = end
+    if req.use_archive:
+        opts["download_archive"] = str(base_out / "downloaded.txt")
 
-    if req.format == "mp3":
+    items_spec = build_playlist_items_spec(req.selected_indices, req.start, req.end)
+    if items_spec:
+        opts["playlist_items"] = items_spec
+
+    postprocessors: list[dict[str, Any]] = []
+
+    if req.mode == "audio":
         opts["format"] = "bestaudio/best"
-        opts["postprocessors"] = [
+        quality_val = "0" if req.quality == "best" else req.quality
+        postprocessors.append(
             {
                 "key": "FFmpegExtractAudio",
-                "preferredcodec": "mp3",
-                "preferredquality": req.quality,
-            },
-            {"key": "FFmpegMetadata", "add_metadata": True},
-        ]
+                "preferredcodec": req.format,
+                "preferredquality": quality_val,
+            }
+        )
+        if req.embed_metadata:
+            postprocessors.append({"key": "FFmpegMetadata", "add_metadata": True})
+        if req.embed_thumbnail and req.format in {"mp3", "m4a", "flac", "opus"}:
+            opts["writethumbnail"] = True
+            postprocessors.append({"key": "EmbedThumbnail"})
     else:
-        if req.quality == "best":
-            fmt_sel = (
-                "bestvideo[ext=mp4]+bestaudio[ext=m4a]/"
-                "bestvideo+bestaudio/best[ext=mp4]/best"
-            )
+        q = req.quality
+        if q == "best":
+            fmt_sel = "bestvideo+bestaudio/best"
         else:
             fmt_sel = (
-                f"bestvideo[height<={req.quality}][ext=mp4]+bestaudio[ext=m4a]/"
-                f"bestvideo[height<={req.quality}]+bestaudio/"
-                f"best[height<={req.quality}][ext=mp4]/best[height<={req.quality}]/best"
+                f"bestvideo[height<={q}]+bestaudio/"
+                f"best[height<={q}]/best"
             )
         opts["format"] = fmt_sel
-        opts["merge_output_format"] = "mp4"
-        opts["postprocessors"] = [{"key": "FFmpegMetadata", "add_metadata": True}]
+        opts["merge_output_format"] = req.format
+        if req.embed_metadata:
+            postprocessors.append({"key": "FFmpegMetadata", "add_metadata": True})
+        if req.embed_thumbnail and req.format in {"mp4", "mkv"}:
+            opts["writethumbnail"] = True
+            postprocessors.append({"key": "EmbedThumbnail"})
+
+    if req.download_subtitles:
+        opts["writesubtitles"] = True
+        opts["writeautomaticsub"] = True
+        opts["subtitleslangs"] = [req.subtitle_lang or "en"]
+        opts["subtitlesformat"] = "srt/best"
+        if req.mode == "video":
+            postprocessors.append({"key": "FFmpegEmbedSubtitle"})
+
+    if postprocessors:
+        opts["postprocessors"] = postprocessors
+
+    update_job(job_id, status="downloading", message="Fetching stream info...", output_dir=str(base_out.resolve()))
 
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(req.url, download=True)
 
-        ext = f".{req.format}"
-        files = sorted(p for p in media_dir.glob(f"*{ext}") if p.is_file())
-        if not files:
-            update_job(
-                job_id,
-                status="failed",
-                error="No downloadable media files were produced. Check if the video/playlist is public.",
-            )
+        if cancel_evt.is_set():
+            update_job(job_id, status="cancelled", message="Download cancelled.")
             return
 
-        playlist_title = sanitize_filename(
-            (info or {}).get("title") or "youtube_download"
-        )
-
-        if len(files) == 1:
-            output_file = files[0]
-            download_name = output_file.name
+        title = (info or {}).get("title") or "YouTube Download"
+        if req.organize_subfolders and info and "entries" in info:
+            save_folder = base_out / sanitize_filename(title, "Playlist")
+            if not save_folder.exists():
+                save_folder = base_out
         else:
-            update_job(job_id, progress=95, message="Packaging playlist ZIP...")
-            output_file = work_dir / f"{playlist_title}_{req.format}.zip"
-            with zipfile.ZipFile(output_file, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-                for file_path in files:
-                    zf.write(file_path, arcname=file_path.name)
-            download_name = output_file.name
+            save_folder = base_out
+
+        zip_path: Path | None = None
+        if req.create_zip and downloaded_files:
+            update_job(job_id, progress=98.0, message="Creating ZIP archive...")
+            zip_path = base_out / f"{sanitize_filename(title)}_{req.format}.zip"
+            with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                for fpath in downloaded_files:
+                    if fpath.exists():
+                        zf.write(fpath, arcname=fpath.name)
+
+        count = len(downloaded_files) or item_state["completed"]
+        done_msg = (
+            f"Saved {count} file{'s' if count != 1 else ''} to {save_folder.resolve()}"
+            if count > 0
+            else "All selected items were already in downloaded.txt (skipped)."
+        )
 
         update_job(
             job_id,
             status="completed",
-            progress=100,
-            message=f"Ready! {len(files)} file{'s' if len(files) != 1 else ''} processed.",
-            file_path=output_file,
-            download_name=download_name,
-            file_count=len(files),
+            progress=100.0,
+            speed="",
+            eta="",
+            title=title,
+            file_count=count,
+            save_folder=str(save_folder.resolve()),
+            zip_path=str(zip_path.resolve()) if zip_path else None,
+            message=done_msg,
         )
+
+        append_history(
+            {
+                "id": job_id,
+                "title": title,
+                "url": req.url,
+                "format": req.format.upper(),
+                "quality": req.quality,
+                "file_count": count,
+                "save_folder": str(save_folder.resolve()),
+                "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            }
+        )
+    except DownloadCancelled:
+        update_job(job_id, status="cancelled", speed="", eta="", message="Download cancelled.")
     except Exception as exc:
-        update_job(job_id, status="failed", error=str(exc))
+        update_job(job_id, status="failed", speed="", eta="", error=str(exc), message="Download failed.")
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -244,12 +392,59 @@ def index() -> HTMLResponse:
 
 @app.get("/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "ffmpeg": shutil.which("ffmpeg") is not None}
+    return {
+        "status": "ok",
+        "ffmpeg": shutil.which("ffmpeg") is not None,
+        "yt_dlp_version": getattr(yt_dlp.version, "__version__", "unknown"),
+        "default_output_dir": str(DEFAULT_OUTPUT_DIR),
+    }
+
+
+@app.get("/api/settings")
+def read_settings() -> dict[str, Any]:
+    return get_default_settings()
+
+
+@app.post("/api/settings")
+def write_settings(payload: SettingsUpdate) -> dict[str, Any]:
+    current = get_default_settings()
+    updates = {k: v for k, v in payload.model_dump().items() if v is not None}
+    current.update(updates)
+    save_json(SETTINGS_FILE, current)
+    return current
+
+
+@app.get("/api/history")
+def read_history() -> list[dict[str, Any]]:
+    return load_json(HISTORY_FILE, [])
+
+
+@app.delete("/api/history")
+def clear_history() -> dict[str, str]:
+    save_json(HISTORY_FILE, [])
+    return {"status": "cleared"}
+
+
+@app.post("/api/open-folder")
+def open_folder(req: OpenFolderRequest) -> dict[str, str]:
+    target = Path(req.path).expanduser()
+    if not target.exists():
+        raise HTTPException(status_code=404, detail="Folder does not exist yet.")
+    system = platform.system()
+    try:
+        if system == "Darwin":
+            subprocess.Popen(["open", str(target)])
+        elif system == "Windows":
+            os.startfile(str(target))  # type: ignore[attr-defined]
+        else:
+            subprocess.Popen(["xdg-open", str(target)])
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not open folder: {exc}")
+    return {"status": "opened", "path": str(target)}
 
 
 @app.post("/api/inspect")
 def inspect_url(req: InspectRequest) -> dict[str, Any]:
-    cleanup_expired_jobs()
     opts = {
         "extract_flat": "in_playlist",
         "quiet": True,
@@ -267,36 +462,52 @@ def inspect_url(req: InspectRequest) -> dict[str, Any]:
 
     if "entries" in info:
         raw_entries = [e for e in info["entries"] if e]
-        items = [
-            {
-                "index": idx,
-                "title": entry.get("title") or f"Video {idx}",
-                "duration": entry.get("duration"),
-                "channel": entry.get("channel") or entry.get("uploader") or "",
-            }
-            for idx, entry in enumerate(raw_entries[:MAX_PLAYLIST_ITEMS], start=1)
-        ]
+        items = []
+        total_duration = 0
+        for idx, entry in enumerate(raw_entries, start=1):
+            dur = entry.get("duration") or 0
+            total_duration += int(dur) if isinstance(dur, (int, float)) else 0
+            thumbs = entry.get("thumbnails") or []
+            thumb_url = entry.get("thumbnail") or (thumbs[0].get("url") if thumbs else "")
+            vid_id = entry.get("id") or ""
+            if not thumb_url and vid_id:
+                thumb_url = f"https://i.ytimg.com/vi/{vid_id}/mqdefault.jpg"
+            items.append(
+                {
+                    "index": idx,
+                    "id": vid_id,
+                    "title": entry.get("title") or f"Video {idx}",
+                    "duration": entry.get("duration"),
+                    "channel": entry.get("channel") or entry.get("uploader") or "",
+                    "thumbnail": thumb_url,
+                }
+            )
         return {
             "is_playlist": True,
             "title": info.get("title") or "YouTube Playlist",
             "channel": info.get("channel") or info.get("uploader") or "",
-            "total_count": len(raw_entries),
-            "max_items": MAX_PLAYLIST_ITEMS,
+            "total_count": len(items),
+            "total_duration": total_duration,
             "items": items,
         }
 
+    vid_id = info.get("id") or ""
+    thumb_url = info.get("thumbnail") or (f"https://i.ytimg.com/vi/{vid_id}/mqdefault.jpg" if vid_id else "")
+    dur = info.get("duration") or 0
     return {
         "is_playlist": False,
         "title": info.get("title") or "YouTube Video",
         "channel": info.get("channel") or info.get("uploader") or "",
         "total_count": 1,
-        "max_items": MAX_PLAYLIST_ITEMS,
+        "total_duration": int(dur) if isinstance(dur, (int, float)) else 0,
         "items": [
             {
                 "index": 1,
+                "id": vid_id,
                 "title": info.get("title") or "YouTube Video",
                 "duration": info.get("duration"),
                 "channel": info.get("channel") or info.get("uploader") or "",
+                "thumbnail": thumb_url,
             }
         ],
     }
@@ -304,37 +515,44 @@ def inspect_url(req: InspectRequest) -> dict[str, Any]:
 
 @app.post("/api/download")
 def start_download(req: DownloadRequest) -> dict[str, Any]:
-    cleanup_expired_jobs()
+    req.mode = req.mode.strip().lower()
+    req.format = req.format.strip().lower()
+    req.quality = req.quality.strip().lower().rstrip("p")
 
-    valid = VALID_AUDIO_BITRATES if req.format == "mp3" else VALID_VIDEO_HEIGHTS
-    quality = req.quality.strip().lower().rstrip("p")
-    if quality not in valid:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Invalid quality '{req.quality}' for {req.format}. Choose from {sorted(valid)}.",
-        )
-    req.quality = quality
+    if req.mode == "audio":
+        if req.format not in AUDIO_FORMATS:
+            raise HTTPException(status_code=422, detail=f"Unsupported audio format '{req.format}'.")
+        if req.quality not in VALID_AUDIO_BITRATES:
+            raise HTTPException(status_code=422, detail=f"Unsupported audio quality '{req.quality}'.")
+    elif req.mode == "video":
+        if req.format not in VIDEO_FORMATS:
+            raise HTTPException(status_code=422, detail=f"Unsupported video format '{req.format}'.")
+        if req.quality not in VALID_VIDEO_HEIGHTS:
+            raise HTTPException(status_code=422, detail=f"Unsupported video resolution '{req.quality}'.")
+    else:
+        raise HTTPException(status_code=422, detail="Mode must be 'audio' or 'video'.")
 
-    if req.start is not None and req.start < 1:
-        raise HTTPException(status_code=422, detail="Start index must be >= 1.")
-    if req.start is not None and req.end is not None and req.end < req.start:
-        raise HTTPException(status_code=422, detail="End index must be >= start index.")
-
-    job_id = uuid.uuid4().hex[:12]
+    job_id = uuid.uuid4().hex[:10]
     now = time.time()
+    cancel_events[job_id] = threading.Event()
     with jobs_lock:
         jobs[job_id] = {
             "id": job_id,
+            "url": req.url,
+            "title": "Preparing...",
+            "format": req.format.upper(),
+            "quality": req.quality,
             "status": "queued",
-            "progress": 0,
+            "progress": 0.0,
             "message": "Queued...",
             "current_title": "",
+            "speed": "",
+            "eta": "",
             "completed_items": 0,
-            "total_items": 1,
+            "total_items": len(req.selected_indices) if req.selected_indices else 1,
             "file_count": 0,
-            "download_name": None,
-            "file_path": None,
-            "work_dir": None,
+            "save_folder": req.output_dir or str(DEFAULT_OUTPUT_DIR),
+            "zip_path": None,
             "error": None,
             "created_at": now,
             "updated_at": now,
@@ -345,43 +563,36 @@ def start_download(req: DownloadRequest) -> dict[str, Any]:
     return {"job_id": job_id}
 
 
-@app.get("/api/jobs/{job_id}")
-def get_job_status(job_id: str) -> dict[str, Any]:
+@app.get("/api/jobs")
+def list_jobs() -> list[dict[str, Any]]:
+    with jobs_lock:
+        ordered = sorted(jobs.values(), key=lambda j: j["created_at"], reverse=True)
+        return [
+            {
+                **j,
+                "zip_url": f"/api/jobs/{j['id']}/zip" if j.get("zip_path") else None,
+            }
+            for j in ordered[:25]
+        ]
+
+
+@app.post("/api/jobs/{job_id}/cancel")
+def cancel_job(job_id: str) -> dict[str, str]:
+    evt = cancel_events.get(job_id)
+    if not evt:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    evt.set()
+    update_job(job_id, message="Cancelling...")
+    return {"status": "cancelling"}
+
+
+@app.get("/api/jobs/{job_id}/zip")
+def download_job_zip(job_id: str) -> FileResponse:
     with jobs_lock:
         job = jobs.get(job_id)
-        if not job:
-            raise HTTPException(status_code=404, detail="Job not found or expired.")
-        return {
-            "id": job["id"],
-            "status": job["status"],
-            "progress": job["progress"],
-            "message": job["message"],
-            "current_title": job["current_title"],
-            "completed_items": job["completed_items"],
-            "total_items": job["total_items"],
-            "file_count": job["file_count"],
-            "download_url": (
-                f"/api/jobs/{job_id}/file" if job["status"] == "completed" else None
-            ),
-            "download_name": job["download_name"],
-            "error": job["error"],
-        }
-
-
-@app.get("/api/jobs/{job_id}/file")
-def download_job_file(job_id: str) -> FileResponse:
-    with jobs_lock:
-        job = jobs.get(job_id)
-        if not job or job["status"] != "completed" or not job["file_path"]:
-            raise HTTPException(status_code=404, detail="Download not ready or expired.")
-        file_path = Path(job["file_path"])
-        download_name = job["download_name"] or file_path.name
-
-    if not file_path.exists():
-        raise HTTPException(status_code=404, detail="File has expired.")
-
-    return FileResponse(
-        path=str(file_path),
-        filename=download_name,
-        media_type="application/octet-stream",
-    )
+        if not job or not job.get("zip_path"):
+            raise HTTPException(status_code=404, detail="ZIP archive not available.")
+        zip_path = Path(job["zip_path"])
+    if not zip_path.exists():
+        raise HTTPException(status_code=404, detail="ZIP archive not found on disk.")
+    return FileResponse(path=str(zip_path), filename=zip_path.name, media_type="application/zip")
