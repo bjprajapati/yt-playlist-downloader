@@ -1,62 +1,162 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YouTube Playlist Downloader (MP3 / MP4)</title>
+  <title>YT Playlist Studio — Local Downloader</title>
   <style>
-    :root {
-      --bg: #0b1120;
+    :root[data-theme="dark"] {
+      --bg: #090d16;
+      --bg-grad: radial-gradient(circle at 20% 0%, #172554 0%, #090d16 55%);
       --surface: #111827;
-      --surface-2: #1e293b;
-      --border: #334155;
+      --surface-2: #1b2436;
+      --surface-3: #0f172a;
+      --border: #2b384e;
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #ef4444;
       --accent-hover: #dc2626;
+      --accent-soft: rgba(239, 68, 68, 0.14);
       --ok: #22c55e;
-      --radius: 14px;
+      --ok-soft: rgba(34, 197, 94, 0.15);
+      --warn: #f59e0b;
+      --shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+    }
+
+    :root[data-theme="light"] {
+      --bg: #f1f5f9;
+      --bg-grad: radial-gradient(circle at 20% 0%, #e0e7ff 0%, #f1f5f9 55%);
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --surface-3: #f1f5f9;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #e11d48;
+      --accent-hover: #be123c;
+      --accent-soft: rgba(225, 29, 72, 0.1);
+      --ok: #16a34a;
+      --ok-soft: rgba(22, 163, 74, 0.12);
+      --warn: #d97706;
+      --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      background: var(--bg-grad);
+      background-attachment: fixed;
       color: var(--text);
       min-height: 100vh;
-      padding: 32px 16px 64px;
+      padding: 24px 16px 64px;
     }
 
-    .container {
-      max-width: 760px;
+    .app-shell {
+      max-width: 1040px;
       margin: 0 auto;
     }
 
-    header {
-      text-align: center;
-      margin-bottom: 28px;
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
     }
 
-    header h1 {
-      font-size: 2rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      margin-bottom: 8px;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
 
-    header p {
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-size: 1.15rem;
+      box-shadow: 0 8px 20px rgba(239, 68, 68, 0.35);
+    }
+
+    .brand h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 0.85rem; color: var(--muted); }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      font-size: 0.78rem;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
       color: var(--muted);
-      font-size: 0.98rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
+
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    .dot.bad { background: var(--accent); }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
 
     .card {
-      background: rgba(17, 24, 39, 0.9);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px;
-      backdrop-filter: blur(8px);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
     .url-row {
@@ -66,99 +166,66 @@
     }
 
     input[type="url"],
+    input[type="text"],
     input[type="number"],
     select {
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 12px 14px;
-      font-size: 0.95rem;
+      padding: 11px 13px;
+      font-size: 0.93rem;
       outline: none;
-      transition: border-color 0.15s;
+      width: 100%;
     }
 
-    input:focus, select:focus {
-      border-color: var(--accent);
-    }
-
-    .url-row input {
-      flex: 1;
-    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .url-row input { flex: 1; }
 
     button {
       border: none;
       border-radius: 10px;
-      padding: 12px 18px;
-      font-size: 0.95rem;
+      padding: 11px 16px;
+      font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
       transition: background 0.15s, opacity 0.15s;
     }
 
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .btn-secondary {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { opacity: 0.88; }
+    .btn-sm { padding: 7px 11px; font-size: 0.8rem; }
+    .btn-danger { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(239,68,68,0.35); }
 
-    .btn-secondary:hover:not(:disabled) {
-      background: #283548;
-    }
-
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-      width: 100%;
-      padding: 14px;
-      font-size: 1rem;
-    }
-
-    .btn-primary:hover:not(:disabled) {
-      background: var(--accent-hover);
-    }
-
-    .btn-success {
-      background: var(--ok);
-      color: #052e16;
-      display: inline-block;
-      text-decoration: none;
-      text-align: center;
-      width: 100%;
-      padding: 14px;
-      border-radius: 10px;
-      font-weight: 700;
-      margin-top: 12px;
-    }
-
-    .controls {
+    .grid-4 {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 12px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
     }
 
     .field label {
       display: block;
-      font-size: 0.8rem;
+      font-size: 0.75rem;
       color: var(--muted);
       margin-bottom: 6px;
-      font-weight: 600;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
 
-    .field select,
-    .field input {
-      width: 100%;
-    }
-
-    .format-toggle {
+    .segmented {
       display: grid;
       grid-template-columns: 1fr 1fr;
       background: var(--surface-2);
@@ -167,293 +234,521 @@
       padding: 3px;
     }
 
-    .format-toggle button {
-      padding: 9px 0;
+    .segmented button {
       background: transparent;
       color: var(--muted);
+      padding: 8px 0;
       border-radius: 7px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
 
-    .format-toggle button.active {
+    .segmented button.active {
       background: var(--accent);
       color: #fff;
     }
 
-    .status-box {
-      margin-top: 20px;
-      padding: 16px;
-      border-radius: 10px;
-      background: var(--surface-2);
+    .toggles-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 18px;
+      padding: 12px 14px;
+      background: var(--surface-3);
       border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .toggle-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-item input { width: auto; accent-color: var(--accent); }
+
+    .actions-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .actions-bar .btn-primary { flex: 1; padding: 13px 20px; font-size: 0.98rem; }
+
+    .alert {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
       display: none;
     }
 
-    .status-box.visible { display: block; }
+    .alert.visible { display: block; }
+    .alert.error { background: var(--accent-soft); border: 1px solid rgba(239,68,68,0.4); color: #fca5a5; }
+    .alert.info { background: var(--ok-soft); border: 1px solid rgba(34,197,94,0.35); color: var(--ok); }
 
-    .status-header {
+    .preview-toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .preview-toolbar input { max-width: 260px; padding: 8px 12px; font-size: 0.86rem; }
+
+    .track-list {
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-3);
+    }
+
+    .track-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+
+    .track-row:last-child { border-bottom: none; }
+    .track-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+
+    .track-thumb {
+      width: 64px;
+      height: 36px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: var(--surface-2);
+      flex-shrink: 0;
+    }
+
+    .track-info { flex: 1; min-width: 0; }
+    .track-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .track-sub { font-size: 0.78rem; color: var(--muted); }
+    .track-dur { font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    .job-card {
+      padding: 15px;
+      border-radius: 12px;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .job-top {
       display: flex;
       justify-content: space-between;
-      font-size: 0.9rem;
+      align-items: center;
+      gap: 10px;
       margin-bottom: 8px;
+      flex-wrap: wrap;
     }
+
+    .job-meta { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
 
     .progress-track {
       width: 100%;
-      height: 10px;
-      background: #0f172a;
+      height: 9px;
+      background: var(--surface-2);
       border-radius: 999px;
       overflow: hidden;
+      margin-bottom: 10px;
     }
 
     .progress-fill {
       height: 100%;
-      width: 0%;
       background: linear-gradient(90deg, #ef4444, #f97316);
       transition: width 0.25s ease;
     }
 
-    .error-msg {
-      margin-top: 14px;
-      padding: 12px 14px;
-      border-radius: 10px;
-      background: rgba(239, 68, 68, 0.14);
-      border: 1px solid rgba(239, 68, 68, 0.4);
-      color: #fecaca;
-      font-size: 0.9rem;
-      display: none;
-    }
-
-    .error-msg.visible { display: block; }
-
-    .preview-card {
-      margin-top: 20px;
-      display: none;
-    }
-
-    .preview-card.visible { display: block; }
-
-    .preview-meta {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      margin-bottom: 12px;
-      gap: 12px;
-    }
-
-    .preview-meta h2 {
-      font-size: 1.1rem;
-    }
+    .progress-fill.done { background: var(--ok); }
 
     .badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       color: var(--muted);
-      font-size: 0.8rem;
-      padding: 4px 10px;
-      border-radius: 999px;
-      white-space: nowrap;
     }
 
-    .track-list {
-      max-height: 260px;
-      overflow-y: auto;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: #0f172a;
-    }
+    .badge.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+    .badge.err { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
 
-    .track-item {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 14px;
-      border-bottom: 1px solid rgba(51, 65, 85, 0.5);
-      font-size: 0.9rem;
-    }
-
-    .track-item:last-child { border-bottom: none; }
-
-    .track-num {
-      color: var(--muted);
-      min-width: 26px;
-    }
-
-    .track-title {
-      flex: 1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .track-dur {
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    footer {
+    .empty-state {
       text-align: center;
+      padding: 36px 16px;
       color: var(--muted);
-      font-size: 0.82rem;
-      margin-top: 20px;
+      font-size: 0.92rem;
     }
 
-    @media (max-width: 640px) {
+    @media (max-width: 760px) {
+      .grid-4 { grid-template-columns: 1fr 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
       .url-row { flex-direction: column; }
-      .controls { grid-template-columns: 1fr 1fr; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>YouTube Playlist Downloader</h1>
-      <p>Convert YouTube videos or full playlists to MP3 audio or MP4 video.</p>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">YT</div>
+        <div>
+          <h1>YT Playlist Studio</h1>
+          <p>Local MP3 / MP4 / FLAC / 4K Playlist Downloader</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="healthPill" class="pill"><span class="dot"></span> Checking FFmpeg...</span>
+        <button id="themeBtn" class="btn-secondary btn-sm" type="button">Light Mode</button>
+      </div>
     </header>
 
-    <main class="card">
-      <div class="url-row">
-        <input id="urlInput" type="url" placeholder="Paste YouTube playlist or video URL..." autocomplete="off" />
-        <button id="inspectBtn" class="btn-secondary" type="button">Preview</button>
-      </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="downloader">Downloader</button>
+      <button class="tab-btn" data-tab="queue">Queue <span id="queueBadge" class="badge">0</span></button>
+      <button class="tab-btn" data-tab="history">History</button>
+      <button class="tab-btn" data-tab="settings">Settings</button>
+    </nav>
 
-      <div class="controls">
-        <div class="field">
-          <label>Format</label>
-          <div class="format-toggle">
-            <button id="fmtMp3" class="active" type="button">MP3</button>
-            <button id="fmtMp4" type="button">MP4</button>
+    <!-- DOWNLOADER TAB -->
+    <section id="tab-downloader" class="tab-panel active">
+      <div class="card">
+        <div class="url-row">
+          <input id="urlInput" type="url" placeholder="Paste YouTube playlist or video URL..." autocomplete="off" />
+          <button id="inspectBtn" class="btn-secondary" type="button">Preview Playlist</button>
+        </div>
+
+        <div class="grid-4">
+          <div class="field">
+            <label>Mode</label>
+            <div class="segmented">
+              <button id="modeAudio" class="active" type="button">Audio</button>
+              <button id="modeVideo" type="button">Video</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="formatSelect">Format</label>
+            <select id="formatSelect"></select>
+          </div>
+
+          <div class="field">
+            <label for="qualitySelect">Quality</label>
+            <select id="qualitySelect"></select>
+          </div>
+
+          <div class="field">
+            <label for="templateSelect">Filename Style</label>
+            <select id="templateSelect">
+              <option value="index_title">01 - Title</option>
+              <option value="title_only">Title Only</option>
+              <option value="channel_title">Channel - Title</option>
+            </select>
           </div>
         </div>
 
-        <div class="field">
-          <label for="qualitySelect">Quality</label>
-          <select id="qualitySelect"></select>
+        <div class="grid-2">
+          <div class="field">
+            <label for="outputDirInput">Save Folder (Local Path)</label>
+            <input id="outputDirInput" type="text" placeholder="~/Downloads/YouTubeDownloader" />
+          </div>
+          <div class="grid-2" style="margin-bottom:0;">
+            <div class="field">
+              <label for="startInput">Start # (Optional)</label>
+              <input id="startInput" type="number" min="1" placeholder="1" />
+            </div>
+            <div class="field">
+              <label for="endInput">End # (Optional)</label>
+              <input id="endInput" type="number" min="1" placeholder="All" />
+            </div>
+          </div>
         </div>
 
-        <div class="field">
-          <label for="startInput">Start #</label>
-          <input id="startInput" type="number" min="1" placeholder="1" />
+        <div class="toggles-row">
+          <label class="toggle-item"><input id="chkSubfolders" type="checkbox" checked /> Playlist Subfolder</label>
+          <label class="toggle-item"><input id="chkArchive" type="checkbox" checked /> Skip Already Downloaded</label>
+          <label class="toggle-item"><input id="chkMeta" type="checkbox" checked /> Embed Metadata</label>
+          <label class="toggle-item"><input id="chkThumb" type="checkbox" checked /> Embed Cover Art</label>
+          <label class="toggle-item"><input id="chkSubs" type="checkbox" /> Subtitles (EN)</label>
+          <label class="toggle-item"><input id="chkZip" type="checkbox" /> Also Create ZIP</label>
         </div>
 
-        <div class="field">
-          <label for="endInput">End #</label>
-          <input id="endInput" type="number" min="1" placeholder="All" />
+        <div class="actions-bar">
+          <button id="downloadBtn" class="btn-primary" type="button">Start Download</button>
+          <button id="openSaveDirBtn" class="btn-secondary" type="button">Open Folder</button>
         </div>
+
+        <div id="dlAlert" class="alert"></div>
       </div>
 
-      <button id="downloadBtn" class="btn-primary" type="button">Download MP3</button>
-
-      <div id="errorMsg" class="error-msg"></div>
-
-      <div id="statusBox" class="status-box">
-        <div class="status-header">
-          <span id="statusText">Starting...</span>
-          <span id="statusPct">0%</span>
+      <div id="previewCard" class="card" style="display:none;">
+        <div class="card-title">
+          <div>
+            <span id="previewTitle"></span>
+            <span id="previewMeta" class="badge" style="margin-left:8px;"></span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="exportCsvBtn" class="btn-secondary btn-sm" type="button">Export CSV</button>
+            <button id="exportJsonBtn" class="btn-secondary btn-sm" type="button">Export JSON</button>
+          </div>
         </div>
-        <div class="progress-track">
-          <div id="progressFill" class="progress-fill"></div>
-        </div>
-        <a id="resultLink" class="btn-success" style="display:none;" download>Save File</a>
-      </div>
 
-      <section id="previewCard" class="preview-card">
-        <div class="preview-meta">
-          <h2 id="previewTitle"></h2>
-          <span id="previewCount" class="badge"></span>
+        <div class="preview-toolbar">
+          <input id="trackSearch" type="text" placeholder="Filter tracks..." />
+          <button id="selectAllBtn" class="btn-secondary btn-sm" type="button">Select All</button>
+          <button id="deselectAllBtn" class="btn-secondary btn-sm" type="button">Deselect All</button>
+          <button id="invertSelBtn" class="btn-secondary btn-sm" type="button">Invert</button>
+          <span id="selectedCountBadge" class="badge"></span>
         </div>
+
         <div id="trackList" class="track-list"></div>
-      </section>
-    </main>
+      </div>
+    </section>
 
-    <footer>
-      Only download content you have the right to save. Powered by yt-dlp &amp; FFmpeg.
-    </footer>
+    <!-- QUEUE TAB -->
+    <section id="tab-queue" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Active &amp; Recent Jobs</span>
+          <button id="refreshJobsBtn" class="btn-secondary btn-sm" type="button">Refresh</button>
+        </div>
+        <div id="jobsList"></div>
+      </div>
+    </section>
+
+    <!-- HISTORY TAB -->
+    <section id="tab-history" class="tab-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Download History</span>
+          <button id="clearHistoryBtn" class="btn-danger btn-sm" type="button">Clear History</button>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS TAB -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="card">
+        <div class="card-title"><span>Default Local Preferences</span></div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="setOutputDir">Default Output Directory</label>
+            <input id="setOutputDir" type="text" />
+          </div>
+          <div class="field">
+            <label for="setSubLang">Subtitle Language Code</label>
+            <input id="setSubLang" type="text" placeholder="en" />
+          </div>
+        </div>
+        <div class="toggles-row">
+          <label class="toggle-item"><input id="setSubfolders" type="checkbox" /> Organize into Playlist Subfolders</label>
+          <label class="toggle-item"><input id="setArchive" type="checkbox" /> Skip Already Downloaded (downloaded.txt)</label>
+          <label class="toggle-item"><input id="setMeta" type="checkbox" /> Embed Metadata</label>
+          <label class="toggle-item"><input id="setThumb" type="checkbox" /> Embed Cover Art</label>
+        </div>
+        <button id="saveSettingsBtn" class="btn-primary" type="button">Save Defaults</button>
+        <div id="settingsAlert" class="alert"></div>
+      </div>
+    </section>
   </div>
 
   <script>
-    const AUDIO_OPTIONS = [
+    const AUDIO_FORMATS = [
+      { value: "mp3", label: "MP3" },
+      { value: "m4a", label: "M4A (AAC)" },
+      { value: "flac", label: "FLAC (Lossless)" },
+      { value: "wav", label: "WAV (Uncompressed)" },
+      { value: "opus", label: "OPUS" },
+    ];
+    const VIDEO_FORMATS = [
+      { value: "mp4", label: "MP4" },
+      { value: "mkv", label: "MKV" },
+      { value: "webm", label: "WEBM" },
+    ];
+    const AUDIO_QUALITIES = [
       { value: "128", label: "128 kbps" },
       { value: "192", label: "192 kbps (Recommended)" },
       { value: "256", label: "256 kbps" },
-      { value: "320", label: "320 kbps (Best)" },
+      { value: "320", label: "320 kbps" },
+      { value: "best", label: "Best / Lossless" },
     ];
-    const VIDEO_OPTIONS = [
+    const VIDEO_QUALITIES = [
       { value: "360", label: "360p" },
       { value: "480", label: "480p" },
       { value: "720", label: "720p HD" },
       { value: "1080", label: "1080p Full HD" },
+      { value: "1440", label: "1440p 2K" },
+      { value: "2160", label: "2160p 4K" },
       { value: "best", label: "Best Available" },
     ];
 
-    let selectedFormat = "mp3";
-    let pollTimer = null;
+    let mode = "audio";
+    let previewData = null;
+    let selectedIndices = new Set();
 
-    const urlInput = document.getElementById("urlInput");
-    const inspectBtn = document.getElementById("inspectBtn");
-    const downloadBtn = document.getElementById("downloadBtn");
-    const fmtMp3 = document.getElementById("fmtMp3");
-    const fmtMp4 = document.getElementById("fmtMp4");
-    const qualitySelect = document.getElementById("qualitySelect");
-    const startInput = document.getElementById("startInput");
-    const endInput = document.getElementById("endInput");
-    const errorMsg = document.getElementById("errorMsg");
-    const statusBox = document.getElementById("statusBox");
-    const statusText = document.getElementById("statusText");
-    const statusPct = document.getElementById("statusPct");
-    const progressFill = document.getElementById("progressFill");
-    const resultLink = document.getElementById("resultLink");
-    const previewCard = document.getElementById("previewCard");
-    const previewTitle = document.getElementById("previewTitle");
-    const previewCount = document.getElementById("previewCount");
-    const trackList = document.getElementById("trackList");
+    const el = (id) => document.getElementById(id);
 
-    function populateQuality() {
-      const opts = selectedFormat === "mp3" ? AUDIO_OPTIONS : VIDEO_OPTIONS;
-      const defaultVal = selectedFormat === "mp3" ? "192" : "1080";
-      qualitySelect.innerHTML = opts
-        .map((o) => `<option value="${o.value}" ${o.value === defaultVal ? "selected" : ""}>${o.label}</option>`)
+    // Theme handling
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("yt_studio_theme", theme);
+      el("themeBtn").textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+    }
+    applyTheme(localStorage.getItem("yt_studio_theme") || "dark");
+    el("themeBtn").addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme");
+      applyTheme(cur === "dark" ? "light" : "dark");
+    });
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        el(`tab-${btn.dataset.tab}`).classList.add("active");
+        if (btn.dataset.tab === "queue") fetchJobs();
+        if (btn.dataset.tab === "history") fetchHistory();
+      });
+    });
+
+    function populateSelectors() {
+      const fmts = mode === "audio" ? AUDIO_FORMATS : VIDEO_FORMATS;
+      const quals = mode === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
+      const defQ = mode === "audio" ? "192" : "1080";
+      el("formatSelect").innerHTML = fmts.map((f) => `<option value="${f.value}">${f.label}</option>`).join("");
+      el("qualitySelect").innerHTML = quals
+        .map((q) => `<option value="${q.value}" ${q.value === defQ ? "selected" : ""}>${q.label}</option>`)
         .join("");
-      downloadBtn.textContent = `Download ${selectedFormat.toUpperCase()}`;
     }
 
-    function setError(msg) {
+    el("modeAudio").addEventListener("click", () => {
+      mode = "audio";
+      el("modeAudio").classList.add("active");
+      el("modeVideo").classList.remove("active");
+      populateSelectors();
+    });
+
+    el("modeVideo").addEventListener("click", () => {
+      mode = "video";
+      el("modeVideo").classList.add("active");
+      el("modeAudio").classList.remove("active");
+      populateSelectors();
+    });
+
+    function showAlert(id, msg, type = "error") {
+      const box = el(id);
       if (!msg) {
-        errorMsg.classList.remove("visible");
-        errorMsg.textContent = "";
-      } else {
-        errorMsg.textContent = msg;
-        errorMsg.classList.add("visible");
+        box.className = "alert";
+        box.textContent = "";
+        return;
       }
+      box.className = `alert visible ${type}`;
+      box.textContent = msg;
     }
 
-    function formatDuration(sec) {
+    function fmtDur(sec) {
       if (!sec && sec !== 0) return "--:--";
-      const m = Math.floor(sec / 60);
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
       const s = Math.floor(sec % 60);
-      return `${m}:${String(s).padStart(2, "0")}`;
+      return h > 0
+        ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+        : `${m}:${String(s).padStart(2, "0")}`;
     }
 
-    fmtMp3.addEventListener("click", () => {
-      selectedFormat = "mp3";
-      fmtMp3.classList.add("active");
-      fmtMp4.classList.remove("active");
-      populateQuality();
+    function renderTracks() {
+      if (!previewData) return;
+      const q = el("trackSearch").value.trim().toLowerCase();
+      const filtered = previewData.items.filter(
+        (it) => !q || it.title.toLowerCase().includes(q) || (it.channel || "").toLowerCase().includes(q)
+      );
+
+      el("selectedCountBadge").textContent = `${selectedIndices.size} / ${previewData.items.length} selected`;
+      el("trackList").innerHTML = filtered
+        .map(
+          (item) => `
+          <div class="track-row">
+            <input type="checkbox" data-idx="${item.index}" ${selectedIndices.has(item.index) ? "checked" : ""} />
+            <img class="track-thumb" src="${item.thumbnail || ""}" alt="" loading="lazy" />
+            <div class="track-info">
+              <div class="track-title" title="${item.title.replace(/"/g, "&quot;")}">${item.index}. ${item.title}</div>
+              <div class="track-sub">${item.channel || "YouTube"}</div>
+            </div>
+            <div class="track-dur">${fmtDur(item.duration)}</div>
+          </div>`
+        )
+        .join("");
+
+      el("trackList").querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+        cb.addEventListener("change", (e) => {
+          const idx = Number(e.target.dataset.idx);
+          if (e.target.checked) selectedIndices.add(idx);
+          else selectedIndices.delete(idx);
+          el("selectedCountBadge").textContent = `${selectedIndices.size} / ${previewData.items.length} selected`;
+        });
+      });
+    }
+
+    el("trackSearch").addEventListener("input", renderTracks);
+    el("selectAllBtn").addEventListener("click", () => {
+      if (!previewData) return;
+      previewData.items.forEach((i) => selectedIndices.add(i.index));
+      renderTracks();
+    });
+    el("deselectAllBtn").addEventListener("click", () => {
+      selectedIndices.clear();
+      renderTracks();
+    });
+    el("invertSelBtn").addEventListener("click", () => {
+      if (!previewData) return;
+      previewData.items.forEach((i) => {
+        if (selectedIndices.has(i.index)) selectedIndices.delete(i.index);
+        else selectedIndices.add(i.index);
+      });
+      renderTracks();
     });
 
-    fmtMp4.addEventListener("click", () => {
-      selectedFormat = "mp4";
-      fmtMp4.classList.add("active");
-      fmtMp3.classList.remove("active");
-      populateQuality();
+    function triggerTextDownload(filename, text, mime) {
+      const blob = new Blob([text], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    el("exportCsvBtn").addEventListener("click", () => {
+      if (!previewData) return;
+      const rows = [["Index", "Title", "Channel", "DurationSeconds", "VideoID"]];
+      previewData.items.forEach((i) =>
+        rows.push([i.index, `"${(i.title || "").replace(/"/g, '""')}"`, `"${(i.channel || "").replace(/"/g, '""')}"`, i.duration || 0, i.id || ""])
+      );
+      triggerTextDownload("playlist.csv", rows.map((r) => r.join(",")).join("\n"), "text/csv");
     });
 
-    inspectBtn.addEventListener("click", async () => {
-      const url = urlInput.value.trim();
-      if (!url) return setError("Please paste a YouTube URL first.");
-      setError("");
-      inspectBtn.disabled = true;
-      inspectBtn.textContent = "Loading...";
+    el("exportJsonBtn").addEventListener("click", () => {
+      if (!previewData) return;
+      triggerTextDownload("playlist.json", JSON.stringify(previewData, null, 2), "application/json");
+    });
+
+    el("inspectBtn").addEventListener("click", async () => {
+      const url = el("urlInput").value.trim();
+      if (!url) return showAlert("dlAlert", "Please paste a YouTube URL first.");
+      showAlert("dlAlert", "");
+      el("inspectBtn").disabled = true;
+      el("inspectBtn").textContent = "Inspecting...";
 
       try {
         const res = await fetch("/api/inspect", {
@@ -462,76 +757,51 @@
           body: JSON.stringify({ url }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to inspect URL.");
+        if (!res.ok) throw new Error(data.detail || "Inspection failed.");
 
-        previewTitle.textContent = data.title;
-        previewCount.textContent = `${data.total_count} item${data.total_count === 1 ? "" : "s"}`;
-        trackList.innerHTML = data.items
-          .map(
-            (item) => `
-            <div class="track-item">
-              <span class="track-num">${item.index}.</span>
-              <span class="track-title" title="${item.title.replace(/"/g, "&quot;")}">${item.title}</span>
-              <span class="track-dur">${formatDuration(item.duration)}</span>
-            </div>`
-          )
-          .join("");
-        previewCard.classList.add("visible");
+        previewData = data;
+        selectedIndices = new Set(data.items.map((i) => i.index));
+        el("previewTitle").textContent = data.title;
+        el("previewMeta").textContent = `${data.total_count} item${data.total_count === 1 ? "" : "s"} · ${fmtDur(data.total_duration)}`;
+        el("previewCard").style.display = "block";
+        renderTracks();
       } catch (err) {
-        setError(err.message);
+        showAlert("dlAlert", err.message);
       } finally {
-        inspectBtn.disabled = false;
-        inspectBtn.textContent = "Preview";
+        el("inspectBtn").disabled = false;
+        el("inspectBtn").textContent = "Preview Playlist";
       }
     });
 
-    async function pollJob(jobId) {
-      try {
-        const res = await fetch(`/api/jobs/${jobId}`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Status check failed.");
+    el("downloadBtn").addEventListener("click", async () => {
+      const url = el("urlInput").value.trim();
+      if (!url) return showAlert("dlAlert", "Please paste a YouTube URL first.");
+      showAlert("dlAlert", "");
 
-        statusText.textContent = data.message || data.status;
-        statusPct.textContent = `${Math.round(data.progress)}%`;
-        progressFill.style.width = `${data.progress}%`;
-
-        if (data.status === "completed") {
-          clearInterval(pollTimer);
-          downloadBtn.disabled = false;
-          resultLink.href = data.download_url;
-          resultLink.textContent = `Save ${data.download_name || "Download"}`;
-          resultLink.style.display = "block";
-        } else if (data.status === "failed") {
-          clearInterval(pollTimer);
-          downloadBtn.disabled = false;
-          setError(data.error || "Download failed.");
-        }
-      } catch (err) {
-        clearInterval(pollTimer);
-        downloadBtn.disabled = false;
-        setError(err.message);
+      let picked = null;
+      if (previewData && selectedIndices.size > 0 && selectedIndices.size < previewData.items.length) {
+        picked = Array.from(selectedIndices).sort((a, b) => a - b);
+      } else if (previewData && selectedIndices.size === 0) {
+        return showAlert("dlAlert", "Select at least one track to download.");
       }
-    }
-
-    downloadBtn.addEventListener("click", async () => {
-      const url = urlInput.value.trim();
-      if (!url) return setError("Please paste a YouTube URL first.");
-
-      setError("");
-      if (pollTimer) clearInterval(pollTimer);
-      downloadBtn.disabled = true;
-      resultLink.style.display = "none";
-      statusBox.classList.add("visible");
-      statusText.textContent = "Queued...";
-      statusPct.textContent = "0%";
-      progressFill.style.width = "0%";
 
       const payload = {
         url,
-        format: selectedFormat,
-        quality: qualitySelect.value,
-        start: startInput.value ? Number(startInput.value) : null,
-        end: endInput.value ? Number(endInput.value) : null,
+        mode,
+        format: el("formatSelect").value,
+        quality: el("qualitySelect").value,
+        selected_indices: picked,
+        start: el("startInput").value ? Number(el("startInput").value) : null,
+        end: el("endInput").value ? Number(el("endInput").value) : null,
+        output_dir: el("outputDirInput").value.trim() || null,
+        organize_subfolders: el("chkSubfolders").checked,
+        use_archive: el("chkArchive").checked,
+        embed_metadata: el("chkMeta").checked,
+        embed_thumbnail: el("chkThumb").checked,
+        download_subtitles: el("chkSubs").checked,
+        subtitle_lang: el("setSubLang").value.trim() || "en",
+        filename_template: el("templateSelect").value,
+        create_zip: el("chkZip").checked,
       };
 
       try {
@@ -542,16 +812,153 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Could not start download.");
-
-        pollTimer = setInterval(() => pollJob(data.job_id), 1200);
-        pollJob(data.job_id);
+        showAlert("dlAlert", `Job ${data.job_id} queued! Switching to Queue tab...`, "info");
+        await fetchJobs();
+        document.querySelector('[data-tab="queue"]').click();
       } catch (err) {
-        downloadBtn.disabled = false;
-        setError(err.message);
+        showAlert("dlAlert", err.message);
       }
     });
 
-    populateQuality();
+    async function openLocalFolder(path) {
+      if (!path) return;
+      const res = await fetch("/api/open-folder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        showAlert("dlAlert", d.detail || "Could not open folder.");
+      }
+    }
+
+    el("openSaveDirBtn").addEventListener("click", () => openLocalFolder(el("outputDirInput").value.trim()));
+
+    async function fetchJobs() {
+      const res = await fetch("/api/jobs");
+      const list = await res.json();
+      const activeCount = list.filter((j) => ["queued", "downloading", "processing"].includes(j.status)).length;
+      el("queueBadge").textContent = String(activeCount);
+
+      if (!list.length) {
+        el("jobsList").innerHTML = `<div class="empty-state">No download jobs yet. Start one from the Downloader tab.</div>`;
+        return;
+      }
+
+      el("jobsList").innerHTML = list
+        .map((j) => {
+          const isRunning = ["queued", "downloading", "processing"].includes(j.status);
+          const badgeClass = j.status === "completed" ? "ok" : j.status === "failed" ? "err" : "";
+          const stats = [j.format, j.quality, j.speed, j.eta ? `ETA ${j.eta}` : ""].filter(Boolean).join(" · ");
+          return `
+            <div class="job-card">
+              <div class="job-top">
+                <strong>${j.title || j.id}</strong>
+                <span class="badge ${badgeClass}">${j.status.toUpperCase()} · ${Math.round(j.progress)}%</span>
+              </div>
+              <div class="job-meta">${j.message || ""}${stats ? ` (${stats})` : ""}</div>
+              ${j.error ? `<div style="color:#fca5a5;font-size:0.84rem;margin-bottom:8px;">${j.error}</div>` : ""}
+              <div class="progress-track">
+                <div class="progress-fill ${j.status === "completed" ? "done" : ""}" style="width:${j.progress}%"></div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                ${isRunning ? `<button class="btn-danger btn-sm" onclick="cancelJob('${j.id}')">Cancel</button>` : ""}
+                ${j.status === "completed" ? `<button class="btn-secondary btn-sm" onclick="openLocalFolder('${(j.save_folder || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')">Open Folder</button>` : ""}
+                ${j.zip_url ? `<a class="btn-secondary btn-sm" style="text-decoration:none;" href="${j.zip_url}" download>Download ZIP</a>` : ""}
+              </div>
+            </div>`;
+        })
+        .join("");
+    }
+
+    window.cancelJob = async (id) => {
+      await fetch(`/api/jobs/${id}/cancel`, { method: "POST" });
+      fetchJobs();
+    };
+    window.openLocalFolder = openLocalFolder;
+
+    el("refreshJobsBtn").addEventListener("click", fetchJobs);
+
+    async function fetchHistory() {
+      const res = await fetch("/api/history");
+      const list = await res.json();
+      if (!list.length) {
+        el("historyList").innerHTML = `<div class="empty-state">No completed downloads yet.</div>`;
+        return;
+      }
+      el("historyList").innerHTML = list
+        .map(
+          (h) => `
+          <div class="job-card">
+            <div class="job-top">
+              <strong>${h.title}</strong>
+              <span class="badge ok">${h.format} · ${h.file_count} file${h.file_count === 1 ? "" : "s"}</span>
+            </div>
+            <div class="job-meta">${h.timestamp} · ${h.save_folder}</div>
+            <button class="btn-secondary btn-sm" onclick="openLocalFolder('${(h.save_folder || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')">Open Folder</button>
+          </div>`
+        )
+        .join("");
+    }
+
+    el("clearHistoryBtn").addEventListener("click", async () => {
+      await fetch("/api/history", { method: "DELETE" });
+      fetchHistory();
+    });
+
+    async function loadInit() {
+      populateSelectors();
+      const [hRes, sRes] = await Promise.all([fetch("/health"), fetch("/api/settings")]);
+      const health = await hRes.json();
+      const settings = await sRes.json();
+
+      el("healthPill").innerHTML = health.ffmpeg
+        ? `<span class="dot"></span> FFmpeg Ready · yt-dlp ${health.yt_dlp_version}`
+        : `<span class="dot bad"></span> FFmpeg Missing`;
+
+      el("outputDirInput").value = settings.output_dir;
+      el("chkSubfolders").checked = settings.organize_subfolders;
+      el("chkArchive").checked = settings.use_archive;
+      el("chkMeta").checked = settings.embed_metadata;
+      el("chkThumb").checked = settings.embed_thumbnail;
+      el("chkSubs").checked = settings.download_subtitles;
+      el("templateSelect").value = settings.filename_template;
+      el("chkZip").checked = settings.create_zip;
+
+      el("setOutputDir").value = settings.output_dir;
+      el("setSubLang").value = settings.subtitle_lang || "en";
+      el("setSubfolders").checked = settings.organize_subfolders;
+      el("setArchive").checked = settings.use_archive;
+      el("setMeta").checked = settings.embed_metadata;
+      el("setThumb").checked = settings.embed_thumbnail;
+
+      fetchJobs();
+      setInterval(fetchJobs, 1500);
+    }
+
+    el("saveSettingsBtn").addEventListener("click", async () => {
+      const payload = {
+        output_dir: el("setOutputDir").value.trim(),
+        subtitle_lang: el("setSubLang").value.trim() || "en",
+        organize_subfolders: el("setSubfolders").checked,
+        use_archive: el("setArchive").checked,
+        embed_metadata: el("setMeta").checked,
+        embed_thumbnail: el("setThumb").checked,
+      };
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        const s = await res.json();
+        el("outputDirInput").value = s.output_dir;
+        showAlert("settingsAlert", "Default settings saved.", "info");
+      }
+    });
+
+    loadInit();
   </script>
 </body>
 </html>
