@@ -1,964 +1,657 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YT Playlist Studio — Local Downloader</title>
-  <style>
-    :root[data-theme="dark"] {
-      --bg: #090d16;
-      --bg-grad: radial-gradient(circle at 20% 0%, #172554 0%, #090d16 55%);
-      --surface: #111827;
-      --surface-2: #1b2436;
-      --surface-3: #0f172a;
-      --border: #2b384e;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #ef4444;
-      --accent-hover: #dc2626;
-      --accent-soft: rgba(239, 68, 68, 0.14);
-      --ok: #22c55e;
-      --ok-soft: rgba(34, 197, 94, 0.15);
-      --warn: #f59e0b;
-      --shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
-    }
-
-    :root[data-theme="light"] {
-      --bg: #f1f5f9;
-      --bg-grad: radial-gradient(circle at 20% 0%, #e0e7ff 0%, #f1f5f9 55%);
-      --surface: #ffffff;
-      --surface-2: #f8fafc;
-      --surface-3: #f1f5f9;
-      --border: #cbd5e1;
-      --text: #0f172a;
-      --muted: #64748b;
-      --accent: #e11d48;
-      --accent-hover: #be123c;
-      --accent-soft: rgba(225, 29, 72, 0.1);
-      --ok: #16a34a;
-      --ok-soft: rgba(22, 163, 74, 0.12);
-      --warn: #d97706;
-      --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg-grad);
-      background-attachment: fixed;
-      color: var(--text);
-      min-height: 100vh;
-      padding: 24px 16px 64px;
-    }
-
-    .app-shell {
-      max-width: 1040px;
-      margin: 0 auto;
-    }
-
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      margin-bottom: 22px;
-      flex-wrap: wrap;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .brand-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      background: linear-gradient(135deg, #ef4444, #f97316);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      color: #fff;
-      font-size: 1.15rem;
-      box-shadow: 0 8px 20px rgba(239, 68, 68, 0.35);
-    }
-
-    .brand h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
-    .brand p { font-size: 0.85rem; color: var(--muted); }
-
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .pill {
-      font-size: 0.78rem;
-      padding: 6px 11px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
-    .dot.bad { background: var(--accent); }
-
-    .tabs {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 18px;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 10px;
-      flex-wrap: wrap;
-    }
-
-    .tab-btn {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid transparent;
-      padding: 9px 16px;
-      border-radius: 10px;
-      font-weight: 600;
-      font-size: 0.92rem;
-      cursor: pointer;
-    }
-
-    .tab-btn.active {
-      background: var(--surface);
-      color: var(--text);
-      border-color: var(--border);
-    }
-
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 22px;
-      box-shadow: var(--shadow);
-      margin-bottom: 18px;
-    }
-
-    .card-title {
-      font-size: 1rem;
-      font-weight: 700;
-      margin-bottom: 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .url-row {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 18px;
-    }
-
-    input[type="url"],
-    input[type="text"],
-    input[type="number"],
-    select {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px 13px;
-      font-size: 0.93rem;
-      outline: none;
-      width: 100%;
-    }
-
-    input:focus, select:focus { border-color: var(--accent); }
-    .url-row input { flex: 1; }
-
-    button {
-      border: none;
-      border-radius: 10px;
-      padding: 11px 16px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s, opacity 0.15s;
-    }
-
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-
-    .btn-primary { background: var(--accent); color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-    .btn-secondary:hover:not(:disabled) { opacity: 0.88; }
-    .btn-sm { padding: 7px 11px; font-size: 0.8rem; }
-    .btn-danger { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(239,68,68,0.35); }
-
-    .grid-4 {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-
-    .field label {
-      display: block;
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-bottom: 6px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .segmented {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 3px;
-    }
-
-    .segmented button {
-      background: transparent;
-      color: var(--muted);
-      padding: 8px 0;
-      border-radius: 7px;
-      font-size: 0.88rem;
-    }
-
-    .segmented button.active {
-      background: var(--accent);
-      color: #fff;
-    }
-
-    .toggles-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      margin-bottom: 18px;
-      padding: 12px 14px;
-      background: var(--surface-3);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-    }
-
-    .toggle-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 0.88rem;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .toggle-item input { width: auto; accent-color: var(--accent); }
-
-    .actions-bar {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-
-    .actions-bar .btn-primary { flex: 1; padding: 13px 20px; font-size: 0.98rem; }
-
-    .alert {
-      margin-top: 14px;
-      padding: 12px 14px;
-      border-radius: 10px;
-      font-size: 0.88rem;
-      display: none;
-    }
-
-    .alert.visible { display: block; }
-    .alert.error { background: var(--accent-soft); border: 1px solid rgba(239,68,68,0.4); color: #fca5a5; }
-    .alert.info { background: var(--ok-soft); border: 1px solid rgba(34,197,94,0.35); color: var(--ok); }
-
-    .preview-toolbar {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-      margin-bottom: 12px;
-    }
-
-    .preview-toolbar input { max-width: 260px; padding: 8px 12px; font-size: 0.86rem; }
-
-    .track-list {
-      max-height: 360px;
-      overflow-y: auto;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--surface-3);
-    }
-
-    .track-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 9px 12px;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.9rem;
-    }
-
-    .track-row:last-child { border-bottom: none; }
-    .track-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
-
-    .track-thumb {
-      width: 64px;
-      height: 36px;
-      border-radius: 6px;
-      object-fit: cover;
-      background: var(--surface-2);
-      flex-shrink: 0;
-    }
-
-    .track-info { flex: 1; min-width: 0; }
-    .track-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .track-sub { font-size: 0.78rem; color: var(--muted); }
-    .track-dur { font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-
-    .job-card {
-      padding: 15px;
-      border-radius: 12px;
-      background: var(--surface-3);
-      border: 1px solid var(--border);
-      margin-bottom: 12px;
-    }
-
-    .job-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 8px;
-      flex-wrap: wrap;
-    }
-
-    .job-meta { font-size: 0.82rem; color: var(--muted); margin-bottom: 8px; }
-
-    .progress-track {
-      width: 100%;
-      height: 9px;
-      background: var(--surface-2);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-bottom: 10px;
-    }
-
-    .progress-fill {
-      height: 100%;
-      background: linear-gradient(90deg, #ef4444, #f97316);
-      transition: width 0.25s ease;
-    }
-
-    .progress-fill.done { background: var(--ok); }
-
-    .badge {
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 4px 9px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--muted);
-    }
-
-    .badge.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
-    .badge.err { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-
-    .empty-state {
-      text-align: center;
-      padding: 36px 16px;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-
-    @media (max-width: 760px) {
-      .grid-4 { grid-template-columns: 1fr 1fr; }
-      .grid-2 { grid-template-columns: 1fr; }
-      .url-row { flex-direction: column; }
-    }
-  </style>
-</head>
-<body>
-  <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-icon">YT</div>
-        <div>
-          <h1>YT Playlist Studio</h1>
-          <p>Local MP3 / MP4 / FLAC / 4K Playlist Downloader</p>
-        </div>
-      </div>
-      <div class="topbar-right">
-        <span id="healthPill" class="pill"><span class="dot"></span> Checking FFmpeg...</span>
-        <button id="themeBtn" class="btn-secondary btn-sm" type="button">Light Mode</button>
-      </div>
-    </header>
-
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="downloader">Downloader</button>
-      <button class="tab-btn" data-tab="queue">Queue <span id="queueBadge" class="badge">0</span></button>
-      <button class="tab-btn" data-tab="history">History</button>
-      <button class="tab-btn" data-tab="settings">Settings</button>
-    </nav>
-
-    <!-- DOWNLOADER TAB -->
-    <section id="tab-downloader" class="tab-panel active">
-      <div class="card">
-        <div class="url-row">
-          <input id="urlInput" type="url" placeholder="Paste YouTube playlist or video URL..." autocomplete="off" />
-          <button id="inspectBtn" class="btn-secondary" type="button">Preview Playlist</button>
-        </div>
-
-        <div class="grid-4">
-          <div class="field">
-            <label>Mode</label>
-            <div class="segmented">
-              <button id="modeAudio" class="active" type="button">Audio</button>
-              <button id="modeVideo" type="button">Video</button>
-            </div>
-          </div>
-
-          <div class="field">
-            <label for="formatSelect">Format</label>
-            <select id="formatSelect"></select>
-          </div>
-
-          <div class="field">
-            <label for="qualitySelect">Quality</label>
-            <select id="qualitySelect"></select>
-          </div>
-
-          <div class="field">
-            <label for="templateSelect">Filename Style</label>
-            <select id="templateSelect">
-              <option value="index_title">01 - Title</option>
-              <option value="title_only">Title Only</option>
-              <option value="channel_title">Channel - Title</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <div class="field">
-            <label for="outputDirInput">Save Folder (Local Path)</label>
-            <input id="outputDirInput" type="text" placeholder="~/Downloads/YouTubeDownloader" />
-          </div>
-          <div class="grid-2" style="margin-bottom:0;">
-            <div class="field">
-              <label for="startInput">Start # (Optional)</label>
-              <input id="startInput" type="number" min="1" placeholder="1" />
-            </div>
-            <div class="field">
-              <label for="endInput">End # (Optional)</label>
-              <input id="endInput" type="number" min="1" placeholder="All" />
-            </div>
-          </div>
-        </div>
-
-        <div class="toggles-row">
-          <label class="toggle-item"><input id="chkSubfolders" type="checkbox" checked /> Playlist Subfolder</label>
-          <label class="toggle-item"><input id="chkArchive" type="checkbox" checked /> Skip Already Downloaded</label>
-          <label class="toggle-item"><input id="chkMeta" type="checkbox" checked /> Embed Metadata</label>
-          <label class="toggle-item"><input id="chkThumb" type="checkbox" checked /> Embed Cover Art</label>
-          <label class="toggle-item"><input id="chkSubs" type="checkbox" /> Subtitles (EN)</label>
-          <label class="toggle-item"><input id="chkZip" type="checkbox" /> Also Create ZIP</label>
-        </div>
-
-        <div class="actions-bar">
-          <button id="downloadBtn" class="btn-primary" type="button">Start Download</button>
-          <button id="openSaveDirBtn" class="btn-secondary" type="button">Open Folder</button>
-        </div>
-
-        <div id="dlAlert" class="alert"></div>
-      </div>
-
-      <div id="previewCard" class="card" style="display:none;">
-        <div class="card-title">
-          <div>
-            <span id="previewTitle"></span>
-            <span id="previewMeta" class="badge" style="margin-left:8px;"></span>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="exportCsvBtn" class="btn-secondary btn-sm" type="button">Export CSV</button>
-            <button id="exportJsonBtn" class="btn-secondary btn-sm" type="button">Export JSON</button>
-          </div>
-        </div>
-
-        <div class="preview-toolbar">
-          <input id="trackSearch" type="text" placeholder="Filter tracks..." />
-          <button id="selectAllBtn" class="btn-secondary btn-sm" type="button">Select All</button>
-          <button id="deselectAllBtn" class="btn-secondary btn-sm" type="button">Deselect All</button>
-          <button id="invertSelBtn" class="btn-secondary btn-sm" type="button">Invert</button>
-          <span id="selectedCountBadge" class="badge"></span>
-        </div>
-
-        <div id="trackList" class="track-list"></div>
-      </div>
-    </section>
-
-    <!-- QUEUE TAB -->
-    <section id="tab-queue" class="tab-panel">
-      <div class="card">
-        <div class="card-title">
-          <span>Active &amp; Recent Jobs</span>
-          <button id="refreshJobsBtn" class="btn-secondary btn-sm" type="button">Refresh</button>
-        </div>
-        <div id="jobsList"></div>
-      </div>
-    </section>
-
-    <!-- HISTORY TAB -->
-    <section id="tab-history" class="tab-panel">
-      <div class="card">
-        <div class="card-title">
-          <span>Download History</span>
-          <button id="clearHistoryBtn" class="btn-danger btn-sm" type="button">Clear History</button>
-        </div>
-        <div id="historyList"></div>
-      </div>
-    </section>
-
-    <!-- SETTINGS TAB -->
-    <section id="tab-settings" class="tab-panel">
-      <div class="card">
-        <div class="card-title"><span>Default Local Preferences</span></div>
-        <div class="grid-2">
-          <div class="field">
-            <label for="setOutputDir">Default Output Directory</label>
-            <input id="setOutputDir" type="text" />
-          </div>
-          <div class="field">
-            <label for="setSubLang">Subtitle Language Code</label>
-            <input id="setSubLang" type="text" placeholder="en" />
-          </div>
-        </div>
-        <div class="toggles-row">
-          <label class="toggle-item"><input id="setSubfolders" type="checkbox" /> Organize into Playlist Subfolders</label>
-          <label class="toggle-item"><input id="setArchive" type="checkbox" /> Skip Already Downloaded (downloaded.txt)</label>
-          <label class="toggle-item"><input id="setMeta" type="checkbox" /> Embed Metadata</label>
-          <label class="toggle-item"><input id="setThumb" type="checkbox" /> Embed Cover Art</label>
-        </div>
-        <button id="saveSettingsBtn" class="btn-primary" type="button">Save Defaults</button>
-        <div id="settingsAlert" class="alert"></div>
-      </div>
-    </section>
-  </div>
-
-  <script>
-    const AUDIO_FORMATS = [
-      { value: "mp3", label: "MP3" },
-      { value: "m4a", label: "M4A (AAC)" },
-      { value: "flac", label: "FLAC (Lossless)" },
-      { value: "wav", label: "WAV (Uncompressed)" },
-      { value: "opus", label: "OPUS" },
-    ];
-    const VIDEO_FORMATS = [
-      { value: "mp4", label: "MP4" },
-      { value: "mkv", label: "MKV" },
-      { value: "webm", label: "WEBM" },
-    ];
-    const AUDIO_QUALITIES = [
-      { value: "128", label: "128 kbps" },
-      { value: "192", label: "192 kbps (Recommended)" },
-      { value: "256", label: "256 kbps" },
-      { value: "320", label: "320 kbps" },
-      { value: "best", label: "Best / Lossless" },
-    ];
-    const VIDEO_QUALITIES = [
-      { value: "360", label: "360p" },
-      { value: "480", label: "480p" },
-      { value: "720", label: "720p HD" },
-      { value: "1080", label: "1080p Full HD" },
-      { value: "1440", label: "1440p 2K" },
-      { value: "2160", label: "2160p 4K" },
-      { value: "best", label: "Best Available" },
-    ];
-
-    let mode = "audio";
-    let previewData = null;
-    let selectedIndices = new Set();
-
-    const el = (id) => document.getElementById(id);
-
-    // Theme handling
-    function applyTheme(theme) {
-      document.documentElement.setAttribute("data-theme", theme);
-      localStorage.setItem("yt_studio_theme", theme);
-      el("themeBtn").textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
-    }
-    applyTheme(localStorage.getItem("yt_studio_theme") || "dark");
-    el("themeBtn").addEventListener("click", () => {
-      const cur = document.documentElement.getAttribute("data-theme");
-      applyTheme(cur === "dark" ? "light" : "dark");
-    });
-
-    // Tabs
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        el(`tab-${btn.dataset.tab}`).classList.add("active");
-        if (btn.dataset.tab === "queue") fetchJobs();
-        if (btn.dataset.tab === "history") fetchHistory();
-      });
-    });
-
-    function populateSelectors() {
-      const fmts = mode === "audio" ? AUDIO_FORMATS : VIDEO_FORMATS;
-      const quals = mode === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
-      const defQ = mode === "audio" ? "192" : "1080";
-      el("formatSelect").innerHTML = fmts.map((f) => `<option value="${f.value}">${f.label}</option>`).join("");
-      el("qualitySelect").innerHTML = quals
-        .map((q) => `<option value="${q.value}" ${q.value === defQ ? "selected" : ""}>${q.label}</option>`)
-        .join("");
-    }
-
-    el("modeAudio").addEventListener("click", () => {
-      mode = "audio";
-      el("modeAudio").classList.add("active");
-      el("modeVideo").classList.remove("active");
-      populateSelectors();
-    });
-
-    el("modeVideo").addEventListener("click", () => {
-      mode = "video";
-      el("modeVideo").classList.add("active");
-      el("modeAudio").classList.remove("active");
-      populateSelectors();
-    });
-
-    function showAlert(id, msg, type = "error") {
-      const box = el(id);
-      if (!msg) {
-        box.className = "alert";
-        box.textContent = "";
-        return;
-      }
-      box.className = `alert visible ${type}`;
-      box.textContent = msg;
-    }
-
-    function fmtDur(sec) {
-      if (!sec && sec !== 0) return "--:--";
-      const h = Math.floor(sec / 3600);
-      const m = Math.floor((sec % 3600) / 60);
-      const s = Math.floor(sec % 60);
-      return h > 0
-        ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-        : `${m}:${String(s).padStart(2, "0")}`;
-    }
-
-    function renderTracks() {
-      if (!previewData) return;
-      const q = el("trackSearch").value.trim().toLowerCase();
-      const filtered = previewData.items.filter(
-        (it) => !q || it.title.toLowerCase().includes(q) || (it.channel || "").toLowerCase().includes(q)
-      );
-
-      el("selectedCountBadge").textContent = `${selectedIndices.size} / ${previewData.items.length} selected`;
-      el("trackList").innerHTML = filtered
-        .map(
-          (item) => `
-          <div class="track-row">
-            <input type="checkbox" data-idx="${item.index}" ${selectedIndices.has(item.index) ? "checked" : ""} />
-            <img class="track-thumb" src="${item.thumbnail || ""}" alt="" loading="lazy" />
-            <div class="track-info">
-              <div class="track-title" title="${item.title.replace(/"/g, "&quot;")}">${item.index}. ${item.title}</div>
-              <div class="track-sub">${item.channel || "YouTube"}</div>
-            </div>
-            <div class="track-dur">${fmtDur(item.duration)}</div>
-          </div>`
-        )
-        .join("");
-
-      el("trackList").querySelectorAll('input[type="checkbox"]').forEach((cb) => {
-        cb.addEventListener("change", (e) => {
-          const idx = Number(e.target.dataset.idx);
-          if (e.target.checked) selectedIndices.add(idx);
-          else selectedIndices.delete(idx);
-          el("selectedCountBadge").textContent = `${selectedIndices.size} / ${previewData.items.length} selected`;
-        });
-      });
-    }
-
-    el("trackSearch").addEventListener("input", renderTracks);
-    el("selectAllBtn").addEventListener("click", () => {
-      if (!previewData) return;
-      previewData.items.forEach((i) => selectedIndices.add(i.index));
-      renderTracks();
-    });
-    el("deselectAllBtn").addEventListener("click", () => {
-      selectedIndices.clear();
-      renderTracks();
-    });
-    el("invertSelBtn").addEventListener("click", () => {
-      if (!previewData) return;
-      previewData.items.forEach((i) => {
-        if (selectedIndices.has(i.index)) selectedIndices.delete(i.index);
-        else selectedIndices.add(i.index);
-      });
-      renderTracks();
-    });
-
-    function triggerTextDownload(filename, text, mime) {
-      const blob = new Blob([text], { type: mime });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    }
-
-    el("exportCsvBtn").addEventListener("click", () => {
-      if (!previewData) return;
-      const rows = [["Index", "Title", "Channel", "DurationSeconds", "VideoID"]];
-      previewData.items.forEach((i) =>
-        rows.push([i.index, `"${(i.title || "").replace(/"/g, '""')}"`, `"${(i.channel || "").replace(/"/g, '""')}"`, i.duration || 0, i.id || ""])
-      );
-      triggerTextDownload("playlist.csv", rows.map((r) => r.join(",")).join("\n"), "text/csv");
-    });
-
-    el("exportJsonBtn").addEventListener("click", () => {
-      if (!previewData) return;
-      triggerTextDownload("playlist.json", JSON.stringify(previewData, null, 2), "application/json");
-    });
-
-    el("inspectBtn").addEventListener("click", async () => {
-      const url = el("urlInput").value.trim();
-      if (!url) return showAlert("dlAlert", "Please paste a YouTube URL first.");
-      showAlert("dlAlert", "");
-      el("inspectBtn").disabled = true;
-      el("inspectBtn").textContent = "Inspecting...";
-
-      try {
-        const res = await fetch("/api/inspect", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Inspection failed.");
-
-        previewData = data;
-        selectedIndices = new Set(data.items.map((i) => i.index));
-        el("previewTitle").textContent = data.title;
-        el("previewMeta").textContent = `${data.total_count} item${data.total_count === 1 ? "" : "s"} · ${fmtDur(data.total_duration)}`;
-        el("previewCard").style.display = "block";
-        renderTracks();
-      } catch (err) {
-        showAlert("dlAlert", err.message);
-      } finally {
-        el("inspectBtn").disabled = false;
-        el("inspectBtn").textContent = "Preview Playlist";
-      }
-    });
-
-    el("downloadBtn").addEventListener("click", async () => {
-      const url = el("urlInput").value.trim();
-      if (!url) return showAlert("dlAlert", "Please paste a YouTube URL first.");
-      showAlert("dlAlert", "");
-
-      let picked = null;
-      if (previewData && selectedIndices.size > 0 && selectedIndices.size < previewData.items.length) {
-        picked = Array.from(selectedIndices).sort((a, b) => a - b);
-      } else if (previewData && selectedIndices.size === 0) {
-        return showAlert("dlAlert", "Select at least one track to download.");
-      }
-
-      const payload = {
-        url,
-        mode,
-        format: el("formatSelect").value,
-        quality: el("qualitySelect").value,
-        selected_indices: picked,
-        start: el("startInput").value ? Number(el("startInput").value) : null,
-        end: el("endInput").value ? Number(el("endInput").value) : null,
-        output_dir: el("outputDirInput").value.trim() || null,
-        organize_subfolders: el("chkSubfolders").checked,
-        use_archive: el("chkArchive").checked,
-        embed_metadata: el("chkMeta").checked,
-        embed_thumbnail: el("chkThumb").checked,
-        download_subtitles: el("chkSubs").checked,
-        subtitle_lang: el("setSubLang").value.trim() || "en",
-        filename_template: el("templateSelect").value,
-        create_zip: el("chkZip").checked,
-      };
-
-      try {
-        const res = await fetch("/api/download", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Could not start download.");
-        showAlert("dlAlert", `Job ${data.job_id} queued! Switching to Queue tab...`, "info");
-        await fetchJobs();
-        document.querySelector('[data-tab="queue"]').click();
-      } catch (err) {
-        showAlert("dlAlert", err.message);
-      }
-    });
-
-    async function openLocalFolder(path) {
-      if (!path) return;
-      const res = await fetch("/api/open-folder", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path }),
-      });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        showAlert("dlAlert", d.detail || "Could not open folder.");
-      }
-    }
-
-    el("openSaveDirBtn").addEventListener("click", () => openLocalFolder(el("outputDirInput").value.trim()));
-
-    async function fetchJobs() {
-      const res = await fetch("/api/jobs");
-      const list = await res.json();
-      const activeCount = list.filter((j) => ["queued", "downloading", "processing"].includes(j.status)).length;
-      el("queueBadge").textContent = String(activeCount);
-
-      if (!list.length) {
-        el("jobsList").innerHTML = `<div class="empty-state">No download jobs yet. Start one from the Downloader tab.</div>`;
-        return;
-      }
-
-      el("jobsList").innerHTML = list
-        .map((j) => {
-          const isRunning = ["queued", "downloading", "processing"].includes(j.status);
-          const badgeClass = j.status === "completed" ? "ok" : j.status === "failed" ? "err" : "";
-          const stats = [j.format, j.quality, j.speed, j.eta ? `ETA ${j.eta}` : ""].filter(Boolean).join(" · ");
-          return `
-            <div class="job-card">
-              <div class="job-top">
-                <strong>${j.title || j.id}</strong>
-                <span class="badge ${badgeClass}">${j.status.toUpperCase()} · ${Math.round(j.progress)}%</span>
-              </div>
-              <div class="job-meta">${j.message || ""}${stats ? ` (${stats})` : ""}</div>
-              ${j.error ? `<div style="color:#fca5a5;font-size:0.84rem;margin-bottom:8px;">${j.error}</div>` : ""}
-              <div class="progress-track">
-                <div class="progress-fill ${j.status === "completed" ? "done" : ""}" style="width:${j.progress}%"></div>
-              </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                ${isRunning ? `<button class="btn-danger btn-sm" onclick="cancelJob('${j.id}')">Cancel</button>` : ""}
-                ${j.status === "completed" ? `<button class="btn-secondary btn-sm" onclick="openLocalFolder('${(j.save_folder || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')">Open Folder</button>` : ""}
-                ${j.zip_url ? `<a class="btn-secondary btn-sm" style="text-decoration:none;" href="${j.zip_url}" download>Download ZIP</a>` : ""}
-              </div>
-            </div>`;
-        })
-        .join("");
-    }
-
-    window.cancelJob = async (id) => {
-      await fetch(`/api/jobs/${id}/cancel`, { method: "POST" });
-      fetchJobs();
-    };
-    window.openLocalFolder = openLocalFolder;
-
-    el("refreshJobsBtn").addEventListener("click", fetchJobs);
-
-    async function fetchHistory() {
-      const res = await fetch("/api/history");
-      const list = await res.json();
-      if (!list.length) {
-        el("historyList").innerHTML = `<div class="empty-state">No completed downloads yet.</div>`;
-        return;
-      }
-      el("historyList").innerHTML = list
-        .map(
-          (h) => `
-          <div class="job-card">
-            <div class="job-top">
-              <strong>${h.title}</strong>
-              <span class="badge ok">${h.format} · ${h.file_count} file${h.file_count === 1 ? "" : "s"}</span>
-            </div>
-            <div class="job-meta">${h.timestamp} · ${h.save_folder}</div>
-            <button class="btn-secondary btn-sm" onclick="openLocalFolder('${(h.save_folder || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')">Open Folder</button>
-          </div>`
-        )
-        .join("");
-    }
-
-    el("clearHistoryBtn").addEventListener("click", async () => {
-      await fetch("/api/history", { method: "DELETE" });
-      fetchHistory();
-    });
-
-    async function loadInit() {
-      populateSelectors();
-      const [hRes, sRes] = await Promise.all([fetch("/health"), fetch("/api/settings")]);
-      const health = await hRes.json();
-      const settings = await sRes.json();
-
-      el("healthPill").innerHTML = health.ffmpeg
-        ? `<span class="dot"></span> FFmpeg Ready · yt-dlp ${health.yt_dlp_version}`
-        : `<span class="dot bad"></span> FFmpeg Missing`;
-
-      el("outputDirInput").value = settings.output_dir;
-      el("chkSubfolders").checked = settings.organize_subfolders;
-      el("chkArchive").checked = settings.use_archive;
-      el("chkMeta").checked = settings.embed_metadata;
-      el("chkThumb").checked = settings.embed_thumbnail;
-      el("chkSubs").checked = settings.download_subtitles;
-      el("templateSelect").value = settings.filename_template;
-      el("chkZip").checked = settings.create_zip;
-
-      el("setOutputDir").value = settings.output_dir;
-      el("setSubLang").value = settings.subtitle_lang || "en";
-      el("setSubfolders").checked = settings.organize_subfolders;
-      el("setArchive").checked = settings.use_archive;
-      el("setMeta").checked = settings.embed_metadata;
-      el("setThumb").checked = settings.embed_thumbnail;
-
-      fetchJobs();
-      setInterval(fetchJobs, 1500);
-    }
-
-    el("saveSettingsBtn").addEventListener("click", async () => {
-      const payload = {
-        output_dir: el("setOutputDir").value.trim(),
-        subtitle_lang: el("setSubLang").value.trim() || "en",
-        organize_subfolders: el("setSubfolders").checked,
-        use_archive: el("setArchive").checked,
-        embed_metadata: el("setMeta").checked,
-        embed_thumbnail: el("setThumb").checked,
-      };
-      const res = await fetch("/api/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        const s = await res.json();
-        el("outputDirInput").value = s.output_dir;
-        showAlert("settingsAlert", "Default settings saved.", "info");
-      }
-    });
-
-    loadInit();
-  </script>
+<!DOCTYPE html><html lang="en" data-theme="dark"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>YT Playlist Studio v3.0 — Local Media Downloader</title><style>:root[data-theme="dark"]{--bg:#090d16;--bg-grad:radial-gradient(circle at 20% 0%,#172554 0%,#090d16 55%);--surface:#111827;--surface-2:#1b2436;--surface-3:#0f172a;--border:#2b384e;--text:#f8fafc;--muted:#94a3b8;--accent:#ef4444;--accent-hover:#dc2626;--accent-soft:rgba(239,68,68,0.14);--ok:#22c55e;--ok-soft:rgba(34,197,94,0.15);--warn:#f59e0b;--blue:#3b82f6;--blue-soft:rgba(59,130,246,0.15);--shadow:0 18px 45px rgba(0,0,0,0.35);}:root[data-theme="light"]{--bg:#f1f5f9;--bg-grad:radial-gradient(circle at 20% 0%,#e0e7ff 0%,#f1f5f9 55%);--surface:#ffffff;--surface-2:#f8fafc;--surface-3:#f1f5f9;--border:#cbd5e1;--text:#0f172a;--muted:#64748b;--accent:#e11d48;--accent-hover:#be123c;--accent-soft:rgba(225,29,72,0.1);--ok:#16a34a;--ok-soft:rgba(22,163,74,0.12);--warn:#d97706;--blue:#2563eb;--blue-soft:rgba(37,99,235,0.12);--shadow:0 12px 32px rgba(15,23,42,0.08);}*{box-sizing:border-box;margin:0;padding:0;}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,sans-serif;background:var(--bg-grad);background-attachment:fixed;color:var(--text);min-height:100vh;padding:24px 16px 64px;}.app-shell{max-width:1100px;margin:0 auto;}.topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap;}.brand{display:flex;align-items:center;gap:12px;}.brand-icon{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#ef4444,#f97316);display:grid;place-items:center;font-weight:800;color:#fff;font-size:1.15rem;box-shadow:0 8px 20px rgba(239,68,68,0.35);}.brand h1{font-size:1.35rem;font-weight:700;letter-spacing:-0.02em;}.brand p{font-size:0.84rem;color:var(--muted);}.topbar-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}.pill{font-size:0.78rem;padding:6px 11px;border-radius:999px;background:var(--surface);border:1px solid var(--border);color:var(--muted);display:inline-flex;align-items:center;gap:6px;}.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);}.dot.bad{background:var(--accent);}.tabs{display:flex;gap:6px;margin-bottom:18px;border-bottom:1px solid var(--border);padding-bottom:10px;flex-wrap:wrap;}.tab-btn{background:transparent;color:var(--muted);border:1px solid transparent;padding:9px 15px;border-radius:10px;font-weight:600;font-size:0.9rem;cursor:pointer;}.tab-btn.active{background:var(--surface);color:var(--text);border-color:var(--border);}.tab-panel{display:none;}.tab-panel.active{display:block;}.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;box-shadow:var(--shadow);margin-bottom:18px;}.card-title{font-size:1rem;font-weight:700;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}.presets-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;}.preset-chip{background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:6px 12px;font-size:0.8rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}.preset-chip:hover{border-color:var(--accent);}.preset-chip .del-x{color:var(--muted);font-weight:700;margin-left:2px;}.preset-chip .del-x:hover{color:var(--accent);}.url-row{display:flex;gap:10px;margin-bottom:14px;align-items:stretch;}textarea,input[type="url"],input[type="text"],input[type="number"],select{background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 13px;font-size:0.92rem;outline:none;width:100%;font-family:inherit;}textarea{resize:vertical;min-height:46px;line-height:1.45;}textarea:focus,input:focus,select:focus{border-color:var(--accent);}.url-actions{display:flex;flex-direction:column;gap:8px;min-width:155px;}button,.btn-link{border:none;border-radius:10px;padding:10px 15px;font-size:0.88rem;font-weight:600;cursor:pointer;transition:background 0.15s,opacity 0.15s;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;}button:disabled{opacity:0.55;cursor:not-allowed;}.btn-primary{background:var(--accent);color:#fff;}.btn-primary:hover:not(:disabled){background:var(--accent-hover);}.btn-secondary{background:var(--surface-2);color:var(--text);border:1px solid var(--border);}.btn-secondary:hover:not(:disabled){opacity:0.88;}.btn-blue{background:var(--blue-soft);color:var(--blue);border:1px solid rgba(59,130,246,0.35);}.btn-danger{background:var(--accent-soft);color:var(--accent);border:1px solid rgba(239,68,68,0.35);}.btn-sm{padding:6px 11px;font-size:0.79rem;}.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px;}.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px;}.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:14px;}.field label{display:block;font-size:0.73rem;color:var(--muted);margin-bottom:5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;}.segmented{display:grid;grid-template-columns:1fr 1fr;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px;}.segmented button{background:transparent;color:var(--muted);padding:7px 0;border-radius:7px;font-size:0.86rem;}.segmented button.active{background:var(--accent);color:#fff;}.toggles-row{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px;padding:12px 14px;background:var(--surface-3);border:1px solid var(--border);border-radius:10px;}.toggle-item{display:inline-flex;align-items:center;gap:7px;font-size:0.86rem;cursor:pointer;user-select:none;}.toggle-item input{width:auto;accent-color:var(--accent);}.actions-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}.actions-bar .btn-primary{flex:1;padding:13px 20px;font-size:0.96rem;}.alert{margin-top:12px;padding:11px 14px;border-radius:10px;font-size:0.86rem;display:none;}.alert.visible{display:block;}.alert.error{background:var(--accent-soft);border:1px solid rgba(239,68,68,0.4);color:#fca5a5;}.alert.info{background:var(--ok-soft);border:1px solid rgba(34,197,94,0.35);color:var(--ok);}.preview-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}.preview-toolbar input{max-width:260px;padding:8px 12px;font-size:0.85rem;}.track-list{max-height:360px;overflow-y:auto;border:1px solid var(--border);border-radius:12px;background:var(--surface-3);}.track-row{display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--border);font-size:0.89rem;}.track-row:last-child{border-bottom:none;}.track-row input[type="checkbox"]{width:17px;height:17px;accent-color:var(--accent);cursor:pointer;}.track-thumb{width:64px;height:36px;border-radius:6px;object-fit:cover;background:var(--surface-2);flex-shrink:0;}.track-info{flex:1;min-width:0;}.track-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}.track-sub{font-size:0.77rem;color:var(--muted);}.track-dur{font-size:0.81rem;color:var(--muted);font-variant-numeric:tabular-nums;}.job-card{padding:14px;border-radius:12px;background:var(--surface-3);border:1px solid var(--border);margin-bottom:12px;}.job-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:7px;flex-wrap:wrap;}.job-meta{font-size:0.81rem;color:var(--muted);margin-bottom:8px;}.progress-track{width:100%;height:9px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin-bottom:10px;}.progress-fill{height:100%;background:linear-gradient(90deg,#ef4444,#f97316);transition:width 0.25s ease;}.progress-fill.done{background:var(--ok);}.badge{font-size:0.74rem;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);color:var(--muted);}.badge.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent;}.badge.err{background:var(--accent-soft);color:var(--accent);border-color:transparent;}.badge.blue{background:var(--blue-soft);color:var(--blue);border-color:transparent;}.player-box{background:var(--surface-3);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:16px;display:none;}.player-box.visible{display:block;}.player-box audio,.player-box video{width:100%;max-height:360px;margin-top:10px;border-radius:8px;}.fmt-table{width:100%;border-collapse:collapse;font-size:0.82rem;}.fmt-table th,.fmt-table td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);}.fmt-table th{color:var(--muted);font-size:0.74rem;text-transform:uppercase;}.bookmarklet-box{padding:14px;border-radius:12px;background:var(--surface-3);border:1px dashed var(--border);margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}.empty-state{text-align:center;padding:34px 16px;color:var(--muted);font-size:0.9rem;}@media (max-width:780px){.grid-4,.grid-3{grid-template-columns:1fr 1fr;}.grid-2{grid-template-columns:1fr;}.url-row{flex-direction:column;}.url-actions{flex-direction:row;}}</style></head><body><div class="app-shell"><header class="topbar"><div class="brand"><div class="brand-icon">YT</div><div><h1>YT Playlist Studio <span class="badge blue">v3.0</span></h1><p>Multi-Site Local Downloader · SponsorBlock · Chapters · Sync · Built-in Player</p></div></div><div class="topbar-right"><span id="healthPill" class="pill"><span class="dot"></span> Checking FFmpeg...</span><button id="themeBtn" class="btn-secondary btn-sm" type="button">Light Mode</button></div></header><nav class="tabs"><button class="tab-btn active" data-tab="downloader">Downloader</button><button class="tab-btn" data-tab="queue">Queue <span id="queueBadge" class="badge">0</span></button><button class="tab-btn" data-tab="watchlist">Watchlist Sync</button><button class="tab-btn" data-tab="library">Library Player</button><button class="tab-btn" data-tab="history">History</button><button class="tab-btn" data-tab="settings">Settings</button></nav><section id="tab-downloader" class="tab-panel active"><div class="card"><div class="presets-bar"><span style="font-size:0.78rem;color:var(--muted);font-weight:700;text-transform:uppercase;">Presets:</span><div id="presetsContainer" style="display:flex;gap:7px;flex-wrap:wrap;"></div><button id="savePresetBtn" class="btn-secondary btn-sm" type="button">+ Save Current</button></div><div class="url-row"><textarea id="urlInput" rows="2" placeholder="Paste one or multiple URLs (one per line) — YouTube, SoundCloud, Vimeo, Bandcamp &amp; 1,000+ sites..."></textarea><div class="url-actions"><button id="inspectBtn" class="btn-secondary btn-sm" type="button">Preview Playlist</button><button id="formatsBtn" class="btn-blue btn-sm" type="button">Inspect Formats</button></div></div><div class="grid-4"><div class="field"><label>Mode</label><div class="segmented"><button id="modeAudio" class="active" type="button">Audio</button><button id="modeVideo" type="button">Video</button></div></div><div class="field"><label for="formatSelect">Format</label><select id="formatSelect"></select></div><div class="field"><label for="qualitySelect">Quality</label><select id="qualitySelect"></select></div><div class="field"><label for="templateSelect">Filename Style</label><select id="templateSelect"><option value="index_title">01 - Title</option><option value="title_only">Title Only</option><option value="channel_title">Channel - Title</option><option value="date_title">YYYY-MM-DD - Title</option></select></div></div><div class="grid-4"><div class="field"><label for="sponsorblockSelect">SponsorBlock</label><select id="sponsorblockSelect"><option value="off">Off</option><option value="remove_sponsor">Remove Sponsors</option><option value="remove_all">Remove Sponsors + Intros/Outros</option><option value="mark_chapters">Mark as Chapters Only</option></select></div><div class="field"><label for="trimStartInput">Trim Start (Optional)</label><input id="trimStartInput" type="text" placeholder="e.g. 00:30" /></div><div class="field"><label for="trimEndInput">Trim End (Optional)</label><input id="trimEndInput" type="text" placeholder="e.g. 03:45" /></div><div class="field"><label for="customFmtInput">Exact Format ID (Optional)</label><input id="customFmtInput" type="text" placeholder="Auto (or e.g. 137+140)" /></div></div><div class="grid-2"><div class="field"><label for="outputDirInput">Save Folder (Local Path)</label><input id="outputDirInput" type="text" placeholder="~/Downloads/YouTubeDownloader" /></div><div class="grid-2" style="margin-bottom:0;"><div class="field"><label for="startInput">Playlist Start #</label><input id="startInput" type="number" min="1" placeholder="1" /></div><div class="field"><label for="endInput">Playlist End #</label><input id="endInput" type="number" min="1" placeholder="All" /></div></div></div><div class="toggles-row"><label class="toggle-item"><input id="chkSubfolders" type="checkbox" checked /> Playlist Subfolder</label><label class="toggle-item"><input id="chkArchive" type="checkbox" checked /> Skip Downloaded</label><label class="toggle-item"><input id="chkMeta" type="checkbox" checked /> Embed Metadata</label><label class="toggle-item"><input id="chkThumb" type="checkbox" checked /> Embed Cover Art</label><label class="toggle-item"><input id="chkChapters" type="checkbox" /> Split by Chapters</label><label class="toggle-item"><input id="chkSubs" type="checkbox" /> Subtitles</label><label class="toggle-item"><input id="chkZip" type="checkbox" /> Also Create ZIP</label></div><div class="actions-bar"><button id="downloadBtn" class="btn-primary" type="button">Start Download</button><button id="openSaveDirBtn" class="btn-secondary" type="button">Open Folder</button></div><div id="dlAlert" class="alert"></div></div><div id="formatsCard" class="card" style="display:none;"><div class="card-title"><span id="formatsTitle">Available Formats</span><button id="closeFormatsBtn" class="btn-secondary btn-sm" type="button">Close</button></div><div style="max-height:300px;overflow-y:auto;"><table class="fmt-table"><thead><tr><th>ID</th><th>Ext</th><th>Resolution</th><th>Video / Audio</th><th>Bitrate</th><th>Size</th><th>Action</th></tr></thead><tbody id="formatsBody"></tbody></table></div></div><div id="previewCard" class="card" style="display:none;"><div class="card-title"><div><span id="previewTitle"></span><span id="previewMeta" class="badge" style="margin-left:8px;"></span></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button id="addWatchlistFromPreviewBtn" class="btn-blue btn-sm" type="button">+ Watchlist</button><button id="exportCsvBtn" class="btn-secondary btn-sm" type="button">Export CSV</button><button id="exportJsonBtn" class="btn-secondary btn-sm" type="button">Export JSON</button></div></div><div class="preview-toolbar"><input id="trackSearch" type="text" placeholder="Filter tracks..." /><button id="selectAllBtn" class="btn-secondary btn-sm" type="button">Select All</button><button id="deselectAllBtn" class="btn-secondary btn-sm" type="button">Deselect All</button><button id="invertSelBtn" class="btn-secondary btn-sm" type="button">Invert</button><span id="selectedCountBadge" class="badge"></span></div><div id="trackList" class="track-list"></div></div></section><section id="tab-queue" class="tab-panel"><div class="card"><div class="card-title"><span>Active &amp; Recent Jobs</span><button id="refreshJobsBtn" class="btn-secondary btn-sm" type="button">Refresh</button></div><div id="jobsList"></div></div></section><section id="tab-watchlist" class="tab-panel"><div class="card"><div class="card-title"><span>Playlist &amp; Channel Watchlist (Auto-Sync)</span><button id="syncAllWatchlistBtn" class="btn-primary btn-sm" type="button">Sync All Now</button></div><div class="grid-3"><div class="field"><label for="wlName">Label</label><input id="wlName" type="text" placeholder="e.g. Gym Mix" /></div><div class="field"><label for="wlUrl">Playlist / Channel URL</label><input id="wlUrl" type="url" placeholder="https://..." /></div><div class="field"><label for="wlFilter">Title Regex Filter (Optional)</label><input id="wlFilter" type="text" placeholder="e.g. Official|Live" /></div></div><div class="grid-4"><div class="field"><label for="wlMode">Mode</label><select id="wlMode"><option value="audio">Audio</option><option value="video">Video</option></select></div><div class="field"><label for="wlFormat">Format</label><select id="wlFormat"><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="flac">FLAC</option><option value="mp4">MP4</option><option value="mkv">MKV</option></select></div><div class="field"><label for="wlQuality">Quality</label><select id="wlQuality"><option value="192">192k</option><option value="320">320k</option><option value="720">720p</option><option value="1080">1080p</option><option value="best">Best</option></select></div><div class="field"><label for="wlInterval">Auto-Check (Minutes)</label><input id="wlInterval" type="number" min="5" value="60" /></div></div><button id="addWatchlistBtn" class="btn-secondary" type="button">+ Add to Watchlist</button><div id="wlAlert" class="alert"></div></div><div class="card"><div class="card-title"><span>Saved Subscriptions</span></div><div id="watchlistContainer"></div></div></section><section id="tab-library" class="tab-panel"><div class="card"><div class="card-title"><span>Local Media Library</span><button id="refreshLibraryBtn" class="btn-secondary btn-sm" type="button">Rescan Folder</button></div><div id="playerBox" class="player-box"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;"><strong id="playerTitle">Now Playing</strong><button id="closePlayerBtn" class="btn-secondary btn-sm" type="button">Close Player</button></div><div id="playerMediaMount"></div></div><div class="preview-toolbar"><input id="libSearch" type="text" placeholder="Search downloaded files..." /><select id="libType" style="max-width:150px;"><option value="all">All Media</option><option value="audio">Audio Only</option><option value="video">Video Only</option></select><span id="libCountBadge" class="badge"></span></div><div id="libraryList" class="track-list" style="max-height:460px;"></div></div></section><section id="tab-history" class="tab-panel"><div class="card"><div class="card-title"><span>Download History</span><button id="clearHistoryBtn" class="btn-danger btn-sm" type="button">Clear History</button></div><div id="historyList"></div></div></section><section id="tab-settings" class="tab-panel"><div class="card"><div class="card-title"><span>Local Power Settings</span><button id="updateYtdlpBtn" class="btn-blue btn-sm" type="button">Update yt-dlp Now</button></div><div class="grid-3"><div class="field"><label for="setOutputDir">Default Output Directory</label><input id="setOutputDir" type="text" /></div><div class="field"><label for="setRateLimit">Speed Limit (e.g. 2M, 500K)</label><input id="setRateLimit" type="text" placeholder="Unlimited" /></div><div class="field"><label for="setCookies">Browser Cookies (Private Playlists)</label><select id="setCookies"><option value="none">None (Default)</option><option value="chrome">Chrome</option><option value="firefox">Firefox</option><option value="edge">Edge</option><option value="brave">Brave</option><option value="safari">Safari</option></select></div></div><div class="grid-3"><div class="field"><label for="setMaxConc">Max Concurrent Downloads (1-5)</label><input id="setMaxConc" type="number" min="1" max="5" value="2" /></div><div class="field"><label for="setFragConc">Concurrent Fragments (1-16)</label><input id="setFragConc" type="number" min="1" max="16" value="4" /></div><div class="field"><label for="setSubLang">Subtitle Language Code</label><input id="setSubLang" type="text" placeholder="en" /></div></div><div class="toggles-row"><label class="toggle-item"><input id="setSubfolders" type="checkbox" /> Organize Playlist Subfolders</label><label class="toggle-item"><input id="setArchive" type="checkbox" /> Skip Already Downloaded</label><label class="toggle-item"><input id="setMeta" type="checkbox" /> Embed Metadata</label><label class="toggle-item"><input id="setThumb" type="checkbox" /> Embed Cover Art</label><label class="toggle-item"><input id="setNotif" type="checkbox" /> Desktop Notifications</label></div><button id="saveSettingsBtn" class="btn-primary" type="button">Save Settings</button><div id="settingsAlert" class="alert"></div><div class="bookmarklet-box"><div><strong>1-Click Browser Bookmarklet</strong><div style="font-size:0.82rem;color:var(--muted);margin-top:3px;">Drag this button to your browser bookmarks bar. Click it on any YouTube/media page to open it straight here.</div></div><a id="bookmarkletLink" class="btn-link btn-blue btn-sm" href="#">Send to YT Studio</a></div></div></section></div>
+<script>
+const AUDIO_FORMATS = [
+{ value: "mp3", label: "MP3" },
+{ value: "m4a", label: "M4A (AAC)" },
+{ value: "flac", label: "FLAC (Lossless)" },
+{ value: "wav", label: "WAV (Uncompressed)" },
+{ value: "opus", label: "OPUS" },
+];
+const VIDEO_FORMATS = [
+{ value: "mp4", label: "MP4" },
+{ value: "mkv", label: "MKV" },
+{ value: "webm", label: "WEBM" },
+];
+const AUDIO_QUALITIES = [
+{ value: "128", label: "128 kbps" },
+{ value: "192", label: "192 kbps (Recommended)" },
+{ value: "256", label: "256 kbps" },
+{ value: "320", label: "320 kbps" },
+{ value: "best", label: "Best / Lossless" },
+];
+const VIDEO_QUALITIES = [
+{ value: "360", label: "360p" },
+{ value: "480", label: "480p" },
+{ value: "720", label: "720p HD" },
+{ value: "1080", label: "1080p Full HD" },
+{ value: "1440", label: "1440p 2K" },
+{ value: "2160", label: "2160p 4K" },
+{ value: "best", label: "Best Available" },
+];
+let mode = "audio";
+let previewData = null;
+let selectedIndices = new Set();
+let appSettings = {};
+let notifiedJobs = new Set();
+const el = (id) => document.getElementById(id);
+function applyTheme(theme) {
+document.documentElement.setAttribute("data-theme", theme);
+localStorage.setItem("yt_studio_theme", theme);
+el("themeBtn").textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+}
+applyTheme(localStorage.getItem("yt_studio_theme") || "dark");
+el("themeBtn").addEventListener("click", () => {
+applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+});
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+btn.addEventListener("click", () => {
+document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+btn.classList.add("active");
+el(`tab-${btn.dataset.tab}`).classList.add("active");
+if (btn.dataset.tab === "queue") fetchJobs();
+if (btn.dataset.tab === "watchlist") fetchWatchlist();
+if (btn.dataset.tab === "library") fetchLibrary();
+if (btn.dataset.tab === "history") fetchHistory();
+});
+});
+function populateSelectors(forceFmt, forceQual) {
+const fmts = mode === "audio" ? AUDIO_FORMATS : VIDEO_FORMATS;
+const quals = mode === "audio" ? AUDIO_QUALITIES : VIDEO_QUALITIES;
+const defQ = forceQual || (mode === "audio" ? "192" : "1080");
+el("formatSelect").innerHTML = fmts
+.map((f) => `<option value="${f.value}" ${f.value === forceFmt ? "selected" : ""}>${f.label}</option>`)
+.join("");
+el("qualitySelect").innerHTML = quals
+.map((q) => `<option value="${q.value}" ${q.value === defQ ? "selected" : ""}>${q.label}</option>`)
+.join("");
+}
+function setMode(newMode, forceFmt, forceQual) {
+mode = newMode;
+el("modeAudio").classList.toggle("active", mode === "audio");
+el("modeVideo").classList.toggle("active", mode === "video");
+populateSelectors(forceFmt, forceQual);
+}
+el("modeAudio").addEventListener("click", () => setMode("audio"));
+el("modeVideo").addEventListener("click", () => setMode("video"));
+function showAlert(id, msg, type = "error") {
+const box = el(id);
+if (!msg) { box.className = "alert"; box.textContent = ""; return; }
+box.className = `alert visible ${type}`;
+box.textContent = msg;
+}
+function fmtDur(sec) {
+if (!sec && sec !== 0) return "--:--";
+const h = Math.floor(sec / 3600);
+const m = Math.floor((sec % 3600) / 60);
+const s = Math.floor(sec % 60);
+return h > 0
+? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+: `${m}:${String(s).padStart(2, "0")}`;
+}
+function getUrlsFromInput() {
+return el("urlInput").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+}
+async function fetchPresets() {
+const res = await fetch("/api/presets");
+const list = await res.json();
+el("presetsContainer").innerHTML = list
+.map(
+(p) => `
+<span class="preset-chip" data-preset='${JSON.stringify(p).replace(/'/g, "&apos;")}'>
+${p.name}
+${p.builtin ? "" : `<span class="del-x" data-del="${p.id}" title="Delete preset">&times;</span>`}
+</span>`
+)
+.join("");
+el("presetsContainer").querySelectorAll(".preset-chip").forEach((chip) => {
+chip.addEventListener("click", async (e) => {
+if (e.target.dataset.del) {
+e.stopPropagation();
+await fetch(`/api/presets/${e.target.dataset.del}`, { method: "DELETE" });
+fetchPresets();
+return;
+}
+const p = JSON.parse(chip.dataset.preset);
+setMode(p.mode, p.format, p.quality);
+el("chkMeta").checked = !!p.embed_metadata;
+el("chkThumb").checked = !!p.embed_thumbnail;
+el("sponsorblockSelect").value = p.sponsorblock || "off";
+el("chkChapters").checked = !!p.split_chapters;
+el("customFmtInput").value = "";
+showAlert("dlAlert", `Applied preset "${p.name}".`, "info");
+});
+});
+}
+el("savePresetBtn").addEventListener("click", async () => {
+const name = prompt("Name for this preset (e.g. Car Audio 256k):");
+if (!name || !name.trim()) return;
+await fetch("/api/presets", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({
+name: name.trim(),
+mode,
+format: el("formatSelect").value,
+quality: el("qualitySelect").value,
+embed_metadata: el("chkMeta").checked,
+embed_thumbnail: el("chkThumb").checked,
+sponsorblock: el("sponsorblockSelect").value,
+split_chapters: el("chkChapters").checked,
+}),
+});
+fetchPresets();
+});
+function renderTracks() {
+if (!previewData) return;
+const q = el("trackSearch").value.trim().toLowerCase();
+const filtered = previewData.items.filter(
+(it) => !q || it.title.toLowerCase().includes(q) || (it.channel || "").toLowerCase().includes(q)
+);
+el("selectedCountBadge").textContent = `${selectedIndices.size} / ${previewData.items.length} selected`;
+el("trackList").innerHTML = filtered
+.map(
+(item) => `
+<div class="track-row">
+<input type="checkbox" data-idx="${item.index}" ${selectedIndices.has(item.index) ? "checked" : ""} />
+${item.thumbnail ? `<img class="track-thumb" src="${item.thumbnail}" alt="" loading="lazy" />` : ""}
+<div class="track-info">
+<div class="track-title" title="${item.title.replace(/"/g, "&quot;")}">${item.index}. ${item.title}</div>
+<div class="track-sub">${item.channel || "Media"}</div>
+</div>
+<div class="track-dur">${fmtDur(item.duration)}</div>
+</div>`
+)
+.join("");
+el("trackList").querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+cb.addEventListener("change", (e) => {
+const idx = Number(e.target.dataset.idx);
+if (e.target.checked) selectedIndices.add(idx);
+else selectedIndices.delete(idx);
+el("selectedCountBadge").textContent = `${selectedIndices.size} / ${previewData.items.length} selected`;
+});
+});
+}
+el("trackSearch").addEventListener("input", renderTracks);
+el("selectAllBtn").addEventListener("click", () => {
+if (!previewData) return;
+previewData.items.forEach((i) => selectedIndices.add(i.index));
+renderTracks();
+});
+el("deselectAllBtn").addEventListener("click", () => { selectedIndices.clear(); renderTracks(); });
+el("invertSelBtn").addEventListener("click", () => {
+if (!previewData) return;
+previewData.items.forEach((i) => selectedIndices.has(i.index) ? selectedIndices.delete(i.index) : selectedIndices.add(i.index));
+renderTracks();
+});
+function triggerTextDownload(filename, text, mime) {
+const blob = new Blob([text], { type: mime });
+const a = document.createElement("a");
+a.href = URL.createObjectURL(blob);
+a.download = filename;
+a.click();
+URL.revokeObjectURL(a.href);
+}
+el("exportCsvBtn").addEventListener("click", () => {
+if (!previewData) return;
+const rows = [["Index", "Title", "Channel", "DurationSeconds", "ID"]];
+previewData.items.forEach((i) =>
+rows.push([i.index, `"${(i.title || "").replace(/"/g, '""')}"`, `"${(i.channel || "").replace(/"/g, '""')}"`, i.duration || 0, i.id || ""])
+);
+triggerTextDownload("playlist.csv", rows.map((r) => r.join(",")).join("\n"), "text/csv");
+});
+el("exportJsonBtn").addEventListener("click", () => {
+if (!previewData) return;
+triggerTextDownload("playlist.json", JSON.stringify(previewData, null, 2), "application/json");
+});
+el("addWatchlistFromPreviewBtn").addEventListener("click", async () => {
+const urls = getUrlsFromInput();
+if (!urls.length || !previewData) return;
+await fetch("/api/watchlist", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({
+name: previewData.title,
+url: urls[0],
+mode,
+format: el("formatSelect").value,
+quality: el("qualitySelect").value,
+title_filter: "",
+interval_minutes: 60,
+}),
+});
+showAlert("dlAlert", `Added "${previewData.title}" to Watchlist Sync!`, "info");
+});
+el("inspectBtn").addEventListener("click", async () => {
+const urls = getUrlsFromInput();
+if (!urls.length) return showAlert("dlAlert", "Please paste a URL first.");
+showAlert("dlAlert", "");
+el("inspectBtn").disabled = true;
+el("inspectBtn").textContent = "Inspecting...";
+try {
+const res = await fetch("/api/inspect", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ url: urls[0], cookies_from_browser: appSettings.cookies_from_browser || "none" }),
+});
+const data = await res.json();
+if (!res.ok) throw new Error(data.detail || "Inspection failed.");
+previewData = data;
+selectedIndices = new Set(data.items.map((i) => i.index));
+el("previewTitle").textContent = data.title;
+el("previewMeta").textContent = `${data.total_count} item${data.total_count === 1 ? "" : "s"} · ${fmtDur(data.total_duration)}`;
+el("previewCard").style.display = "block";
+renderTracks();
+} catch (err) {
+showAlert("dlAlert", err.message);
+} finally {
+el("inspectBtn").disabled = false;
+el("inspectBtn").textContent = "Preview Playlist";
+}
+});
+el("formatsBtn").addEventListener("click", async () => {
+const urls = getUrlsFromInput();
+if (!urls.length) return showAlert("dlAlert", "Paste a video URL first to inspect formats.");
+showAlert("dlAlert", "");
+el("formatsBtn").disabled = true;
+el("formatsBtn").textContent = "Loading...";
+try {
+const res = await fetch("/api/formats", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ url: urls[0], cookies_from_browser: appSettings.cookies_from_browser || "none" }),
+});
+const data = await res.json();
+if (!res.ok) throw new Error(data.detail || "Could not load formats.");
+el("formatsTitle").textContent = `Available Formats — ${data.title}`;
+el("formatsBody").innerHTML = data.formats
+.map(
+(f) => `
+<tr>
+<td><strong>${f.format_id}</strong></td>
+<td>${f.ext}</td>
+<td>${f.resolution || f.note}</td>
+<td>${f.vcodec !== "none" ? f.vcodec.split(".")[0] : "—"} / ${f.acodec !== "none" ? f.acodec.split(".")[0] : "—"}</td>
+<td>${f.tbr ? f.tbr + "k" : "—"}</td>
+<td>${f.size_mb ? f.size_mb + " MB" : "—"}</td>
+<td><button class="btn-secondary btn-sm" type="button" onclick="pickFormat('${f.format_id}')">Use</button></td>
+</tr>`
+)
+.join("");
+el("formatsCard").style.display = "block";
+} catch (err) {
+showAlert("dlAlert", err.message);
+} finally {
+el("formatsBtn").disabled = false;
+el("formatsBtn").textContent = "Inspect Formats";
+}
+});
+el("closeFormatsBtn").addEventListener("click", () => { el("formatsCard").style.display = "none"; });
+window.pickFormat = (fid) => {
+el("customFmtInput").value = fid;
+el("formatsCard").style.display = "none";
+showAlert("dlAlert", `Selected exact format ID "${fid}".`, "info");
+};
+el("downloadBtn").addEventListener("click", async () => {
+const urls = getUrlsFromInput();
+if (!urls.length) return showAlert("dlAlert", "Please paste at least one URL.");
+showAlert("dlAlert", "");
+const common = {
+mode,
+format: el("formatSelect").value,
+quality: el("qualitySelect").value,
+output_dir: el("outputDirInput").value.trim() || null,
+organize_subfolders: el("chkSubfolders").checked,
+use_archive: el("chkArchive").checked,
+embed_metadata: el("chkMeta").checked,
+embed_thumbnail: el("chkThumb").checked,
+download_subtitles: el("chkSubs").checked,
+subtitle_lang: el("setSubLang").value.trim() || "en",
+filename_template: el("templateSelect").value,
+create_zip: el("chkZip").checked,
+sponsorblock: el("sponsorblockSelect").value,
+split_chapters: el("chkChapters").checked,
+rate_limit: appSettings.rate_limit || null,
+concurrent_fragments: appSettings.concurrent_fragments || 4,
+cookies_from_browser: appSettings.cookies_from_browser || "none",
+};
+try {
+if (urls.length > 1) {
+const res = await fetch("/api/download/batch", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ urls, ...common }),
+});
+const data = await res.json();
+if (!res.ok) throw new Error(data.detail || "Batch download failed.");
+showAlert("dlAlert", `Queued ${data.count} jobs!`, "info");
+} else {
+let picked = null;
+if (previewData && selectedIndices.size > 0 && selectedIndices.size < previewData.items.length) {
+picked = Array.from(selectedIndices).sort((a, b) => a - b);
+} else if (previewData && selectedIndices.size === 0) {
+return showAlert("dlAlert", "Select at least one track to download.");
+}
+const payload = {
+url: urls[0],
+...common,
+custom_format_id: el("customFmtInput").value.trim() || null,
+selected_indices: picked,
+start: el("startInput").value ? Number(el("startInput").value) : null,
+end: el("endInput").value ? Number(el("endInput").value) : null,
+trim_start: el("trimStartInput").value.trim() || null,
+trim_end: el("trimEndInput").value.trim() || null,
+};
+const res = await fetch("/api/download", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify(payload),
+});
+const data = await res.json();
+if (!res.ok) throw new Error(data.detail || "Could not start download.");
+showAlert("dlAlert", `Job ${data.job_id} queued!`, "info");
+}
+await fetchJobs();
+document.querySelector('[data-tab="queue"]').click();
+} catch (err) {
+showAlert("dlAlert", err.message);
+}
+});
+async function openLocalFolder(path) {
+if (!path) return;
+const res = await fetch("/api/open-folder", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ path }),
+});
+if (!res.ok) {
+const d = await res.json().catch(() => ({}));
+showAlert("dlAlert", d.detail || "Could not open folder.");
+}
+}
+el("openSaveDirBtn").addEventListener("click", () => openLocalFolder(el("outputDirInput").value.trim()));
+window.openLocalFolder = openLocalFolder;
+async function fetchJobs() {
+const res = await fetch("/api/jobs");
+const list = await res.json();
+const activeCount = list.filter((j) => ["queued", "downloading", "processing"].includes(j.status)).length;
+el("queueBadge").textContent = String(activeCount);
+if (appSettings.notifications_enabled && "Notification" in window && Notification.permission === "granted") {
+list.forEach((j) => {
+if (j.status === "completed" && !notifiedJobs.has(j.id)) {
+notifiedJobs.add(j.id);
+new Notification("YT Playlist Studio — Complete", { body: `${j.title} (${j.format})` });
+}
+});
+}
+if (!list.length) {
+el("jobsList").innerHTML = `<div class="empty-state">No download jobs yet. Start one from the Downloader tab.</div>`;
+return;
+}
+el("jobsList").innerHTML = list
+.map((j) => {
+const isRunning = ["queued", "downloading", "processing"].includes(j.status);
+const badgeClass = j.status === "completed" ? "ok" : j.status === "failed" ? "err" : "";
+const stats = [j.format, j.quality, j.speed, j.eta ? `ETA ${j.eta}` : ""].filter(Boolean).join(" · ");
+const safeFolder = (j.save_folder || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+return `
+<div class="job-card">
+<div class="job-top">
+<strong>${j.title || j.id}</strong>
+<span class="badge ${badgeClass}">${j.status.toUpperCase()} · ${Math.round(j.progress)}%</span>
+</div>
+<div class="job-meta">${j.message || ""}${stats ? ` (${stats})` : ""}</div>
+${j.error ? `<div style="color:#fca5a5;font-size:0.83rem;margin-bottom:8px;">${j.error}</div>` : ""}
+<div class="progress-track">
+<div class="progress-fill ${j.status === "completed" ? "done" : ""}" style="width:${j.progress}%"></div>
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;">
+${isRunning ? `<button class="btn-danger btn-sm" onclick="cancelJob('${j.id}')">Cancel</button>` : ""}
+${j.status === "failed" || j.status === "cancelled" ? `<button class="btn-blue btn-sm" onclick="retryJob('${j.id}')">Retry</button>` : ""}
+${j.status === "completed" ? `<button class="btn-secondary btn-sm" onclick="openLocalFolder('${safeFolder}')">Open Folder</button>` : ""}
+${j.zip_url ? `<a class="btn-link btn-secondary btn-sm" href="${j.zip_url}" download>Download ZIP</a>` : ""}
+</div>
+</div>`;
+})
+.join("");
+}
+window.cancelJob = async (id) => { await fetch(`/api/jobs/${id}/cancel`, { method: "POST" }); fetchJobs(); };
+window.retryJob = async (id) => { await fetch(`/api/jobs/${id}/retry`, { method: "POST" }); fetchJobs(); };
+el("refreshJobsBtn").addEventListener("click", fetchJobs);
+async function fetchWatchlist() {
+const res = await fetch("/api/watchlist");
+const list = await res.json();
+if (!list.length) {
+el("watchlistContainer").innerHTML = `<div class="empty-state">No playlists in your Watchlist yet. Add one above to auto-sync new uploads.</div>`;
+return;
+}
+el("watchlistContainer").innerHTML = list
+.map(
+(w) => `
+<div class="job-card">
+<div class="job-top">
+<strong>${w.name}</strong>
+<span class="badge blue">${w.mode.toUpperCase()} · ${w.format.toUpperCase()} (${w.quality})</span>
+</div>
+<div class="job-meta">
+${w.url}<br />
+Every ${w.interval_minutes} min · Last checked: ${w.last_checked || "Never"}${w.title_filter ? ` · Filter: /${w.title_filter}/i` : ""}
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;">
+<button class="btn-primary btn-sm" onclick="syncWatchlist('${w.id}')">Sync Now</button>
+<button class="btn-danger btn-sm" onclick="deleteWatchlist('${w.id}')">Remove</button>
+</div>
+</div>`
+)
+.join("");
+}
+el("addWatchlistBtn").addEventListener("click", async () => {
+const name = el("wlName").value.trim();
+const url = el("wlUrl").value.trim();
+if (!name || !url) return showAlert("wlAlert", "Enter both a label and a URL.");
+showAlert("wlAlert", "");
+const res = await fetch("/api/watchlist", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({
+name,
+url,
+mode: el("wlMode").value,
+format: el("wlFormat").value,
+quality: el("wlQuality").value,
+title_filter: el("wlFilter").value.trim(),
+interval_minutes: Number(el("wlInterval").value) || 60,
+}),
+});
+if (!res.ok) {
+const d = await res.json().catch(() => ({}));
+return showAlert("wlAlert", d.detail || "Could not add watchlist item.");
+}
+el("wlName").value = "";
+el("wlUrl").value = "";
+el("wlFilter").value = "";
+showAlert("wlAlert", `Added "${name}" to Watchlist!`, "info");
+fetchWatchlist();
+});
+window.syncWatchlist = async (id) => {
+await fetch(`/api/watchlist/${id}/sync`, { method: "POST" });
+fetchWatchlist();
+fetchJobs();
+document.querySelector('[data-tab="queue"]').click();
+};
+window.deleteWatchlist = async (id) => {
+await fetch(`/api/watchlist/${id}`, { method: "DELETE" });
+fetchWatchlist();
+};
+el("syncAllWatchlistBtn").addEventListener("click", async () => {
+const res = await fetch("/api/watchlist/sync-all", { method: "POST" });
+const d = await res.json();
+showAlert("wlAlert", `Queued ${d.count} sync job(s).`, "info");
+fetchWatchlist();
+fetchJobs();
+});
+async function fetchLibrary() {
+const q = encodeURIComponent(el("libSearch").value.trim());
+const t = encodeURIComponent(el("libType").value);
+const res = await fetch(`/api/library?q=${q}&type=${t}`);
+const data = await res.json();
+el("libCountBadge").textContent = `${data.items.length} file${data.items.length === 1 ? "" : "s"}`;
+if (!data.items.length) {
+el("libraryList").innerHTML = `<div class="empty-state">No media files found in ${data.root}</div>`;
+return;
+}
+el("libraryList").innerHTML = data.items
+.map((item) => {
+const encPath = encodeURIComponent(item.rel_path);
+const safeFolder = item.folder.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+const safeTitle = item.name.replace(/'/g, "\\'");
+return `
+<div class="track-row">
+<span class="badge ${item.type === "audio" ? "blue" : "ok"}">${item.ext}</span>
+<div class="track-info">
+<div class="track-title" title="${item.rel_path}">${item.name}</div>
+<div class="track-sub">${item.rel_path} · ${item.size_mb} MB · ${item.modified}</div>
+</div>
+<button class="btn-primary btn-sm" onclick="playLibraryItem('${encPath}', '${item.type}', '${safeTitle}')">Play</button>
+<button class="btn-secondary btn-sm" onclick="openLocalFolder('${safeFolder}')">Folder</button>
+<button class="btn-danger btn-sm" onclick="deleteLibraryItem('${encPath}', '${safeTitle}')">Delete</button>
+</div>`;
+})
+.join("");
+}
+window.playLibraryItem = (encPath, type, title) => {
+const src = `/api/media?path=${encPath}`;
+el("playerTitle").textContent = title;
+el("playerMediaMount").innerHTML =
+type === "audio"
+? `<audio controls autoplay src="${src}"></audio>`
+: `<video controls autoplay src="${src}"></video>`;
+el("playerBox").classList.add("visible");
+};
+el("closePlayerBtn").addEventListener("click", () => {
+el("playerMediaMount").innerHTML = "";
+el("playerBox").classList.remove("visible");
+});
+window.deleteLibraryItem = async (encPath, title) => {
+if (!confirm(`Delete "${title}" permanently from disk?`)) return;
+await fetch(`/api/library?path=${encPath}`, { method: "DELETE" });
+fetchLibrary();
+};
+el("libSearch").addEventListener("input", fetchLibrary);
+el("libType").addEventListener("change", fetchLibrary);
+el("refreshLibraryBtn").addEventListener("click", fetchLibrary);
+async function fetchHistory() {
+const res = await fetch("/api/history");
+const list = await res.json();
+if (!list.length) {
+el("historyList").innerHTML = `<div class="empty-state">No completed downloads yet.</div>`;
+return;
+}
+el("historyList").innerHTML = list
+.map((h) => {
+const safeFolder = (h.save_folder || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+return `
+<div class="job-card">
+<div class="job-top">
+<strong>${h.title}</strong>
+<span class="badge ok">${h.format} · ${h.file_count} file${h.file_count === 1 ? "" : "s"}</span>
+</div>
+<div class="job-meta">${h.timestamp} · ${h.save_folder}</div>
+<button class="btn-secondary btn-sm" onclick="openLocalFolder('${safeFolder}')">Open Folder</button>
+</div>`;
+})
+.join("");
+}
+el("clearHistoryBtn").addEventListener("click", async () => {
+await fetch("/api/history", { method: "DELETE" });
+fetchHistory();
+});
+el("saveSettingsBtn").addEventListener("click", async () => {
+const payload = {
+output_dir: el("setOutputDir").value.trim(),
+rate_limit: el("setRateLimit").value.trim(),
+cookies_from_browser: el("setCookies").value,
+max_concurrent: Number(el("setMaxConc").value) || 2,
+concurrent_fragments: Number(el("setFragConc").value) || 4,
+subtitle_lang: el("setSubLang").value.trim() || "en",
+organize_subfolders: el("setSubfolders").checked,
+use_archive: el("setArchive").checked,
+embed_metadata: el("setMeta").checked,
+embed_thumbnail: el("setThumb").checked,
+notifications_enabled: el("setNotif").checked,
+};
+if (payload.notifications_enabled && "Notification" in window && Notification.permission === "default") {
+Notification.requestPermission();
+}
+const res = await fetch("/api/settings", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify(payload),
+});
+if (res.ok) {
+appSettings = await res.json();
+el("outputDirInput").value = appSettings.output_dir;
+showAlert("settingsAlert", "Settings saved.", "info");
+}
+});
+el("updateYtdlpBtn").addEventListener("click", async () => {
+el("updateYtdlpBtn").disabled = true;
+el("updateYtdlpBtn").textContent = "Updating yt-dlp...";
+showAlert("settingsAlert", "");
+try {
+const res = await fetch("/api/update-ytdlp", { method: "POST" });
+const d = await res.json();
+if (!res.ok) throw new Error(d.detail || "Update failed.");
+showAlert("settingsAlert", d.message, "info");
+} catch (err) {
+showAlert("settingsAlert", err.message);
+} finally {
+el("updateYtdlpBtn").disabled = false;
+el("updateYtdlpBtn").textContent = "Update yt-dlp Now";
+}
+});
+async function loadInit() {
+populateSelectors();
+const [hRes, sRes] = await Promise.all([fetch("/health"), fetch("/api/settings")]);
+const health = await hRes.json();
+appSettings = await sRes.json();
+el("healthPill").innerHTML = health.ffmpeg
+? `<span class="dot"></span> FFmpeg Ready · yt-dlp ${health.yt_dlp_version}`
+: `<span class="dot bad"></span> FFmpeg Missing`;
+el("outputDirInput").value = appSettings.output_dir;
+el("chkSubfolders").checked = appSettings.organize_subfolders;
+el("chkArchive").checked = appSettings.use_archive;
+el("chkMeta").checked = appSettings.embed_metadata;
+el("chkThumb").checked = appSettings.embed_thumbnail;
+el("chkSubs").checked = appSettings.download_subtitles;
+el("chkChapters").checked = appSettings.split_chapters;
+el("sponsorblockSelect").value = appSettings.sponsorblock || "off";
+el("templateSelect").value = appSettings.filename_template;
+el("chkZip").checked = appSettings.create_zip;
+el("setOutputDir").value = appSettings.output_dir;
+el("setRateLimit").value = appSettings.rate_limit || "";
+el("setCookies").value = appSettings.cookies_from_browser || "none";
+el("setMaxConc").value = appSettings.max_concurrent || 2;
+el("setFragConc").value = appSettings.concurrent_fragments || 4;
+el("setSubLang").value = appSettings.subtitle_lang || "en";
+el("setSubfolders").checked = appSettings.organize_subfolders;
+el("setArchive").checked = appSettings.use_archive;
+el("setMeta").checked = appSettings.embed_metadata;
+el("setThumb").checked = appSettings.embed_thumbnail;
+el("setNotif").checked = appSettings.notifications_enabled;
+const origin = window.location.origin;
+el("bookmarkletLink").href = `javascript:(function(){window.open('${origin}/?url='+encodeURIComponent(location.href),'_blank');})();`;
+const params = new URLSearchParams(window.location.search);
+const passedUrl = params.get("url");
+if (passedUrl) {
+el("urlInput").value = passedUrl;
+el("inspectBtn").click();
+}
+fetchPresets();
+fetchJobs();
+setInterval(fetchJobs, 1500);
+}
+loadInit();
+</script>
 </body>
 </html>
